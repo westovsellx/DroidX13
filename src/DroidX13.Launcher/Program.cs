@@ -581,8 +581,8 @@ internal sealed class MainForm : Form
     {
         var size = await RunAdbForSelected("shell", "wm", "size");
         var density = await RunAdbForSelected("shell", "wm", "density");
-        var sizeMatch = Regex.Matches(size, @"\\d{3,5}x\\d{3,5}").Cast<Match>().LastOrDefault();
-        var densityMatch = Regex.Matches(density, @"\\d{2,4}").Cast<Match>().LastOrDefault();
+        var sizeMatch = Regex.Matches(size, @"\d{3,5}x\\d{3,5}").Cast<Match>().LastOrDefault();
+        var densityMatch = Regex.Matches(density, @"\d{2,4}").Cast<Match>().LastOrDefault();
         if (sizeMatch is not null) displayResolution.Text = sizeMatch.Value;
         if (densityMatch is not null && int.TryParse(densityMatch.Value, out var dpi))
             displayDensity.Value = Math.Clamp(dpi, (int)displayDensity.Minimum, (int)displayDensity.Maximum);
