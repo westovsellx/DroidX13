@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace DroidX13.Launcher;
@@ -278,7 +279,8 @@ internal sealed class MainForm : Form
         Directory.CreateDirectory(sdk!);
         var zipPath = Path.Combine(Path.GetTempPath(), "droidx13-commandlinetools.zip");
         var extractPath = Path.Combine(Path.GetTempPath(), "droidx13-commandlinetools-" + Guid.NewGuid().ToString("N"));
-        const string downloadUrl = "https://dl.google.com/android/repository/commandlinetools-win-13114758_latest.zip";
+        const string downloadUrl = "https://dl.google.com/android/repository/commandlinetools-win-15859902_latest.zip";
+        const string expectedSha256 = "90ae805d20434428bffcb699c290860f19bb5f66a67e6b330067e3de801fb04a";
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
@@ -286,6 +288,12 @@ internal sealed class MainForm : Form
             response.EnsureSuccessStatusCode();
             await using (var file = File.Create(zipPath))
                 await response.Content.CopyToAsync(file);
+            await using (var verifyStream = File.OpenRead(zipPath))
+            {
+                var actualSha256 = Convert.ToHexString(await SHA256.HashDataAsync(verifyStream)).ToLowerInvariant();
+                if (!actualSha256.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Android command-line tools archive failed SHA-256 verification.");
+            }
             Directory.CreateDirectory(extractPath);
             ZipFile.ExtractToDirectory(zipPath, extractPath, true);
             var extracted = Path.Combine(extractPath, "cmdline-tools");
