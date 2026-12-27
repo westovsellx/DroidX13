@@ -26,7 +26,7 @@ DroidX13 is not a separate virtualization engine. It installs and controls the o
 
 - Windows 10/11, 64-bit.
 - Internet connection for the first-time Android SDK download.
-- Enough free disk space for Android SDK tools and the Android 13 system image (allow at least 10 GB).
+- Enough free disk space for Android SDK tools and the Android 13 system image (15 GB recommended; setup stops below 8 GB free).
 - A compatible CPU with hardware virtualization enabled; Windows Hyper-V/WHPX support is recommended.
 - .NET 8 SDK only when building locally.
 
