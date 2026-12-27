@@ -553,7 +553,7 @@ internal sealed class MainForm : Form
 
     async Task ApplyDisplaySettings()
     {
-        if (!Regex.IsMatch(displayResolution.Text.Trim(), @"^\\d{3,5}x\\d{3,5}$"))
+        if (!Regex.IsMatch(displayResolution.Text.Trim(), @"^\d{3,5}x\d{3,5}$"))
             throw new InvalidOperationException("Разрешение должно быть в формате 1080x1920.");
         await RunAdbForSelected("shell", "wm", "size", displayResolution.Text.Trim());
         await RunAdbForSelected("shell", "wm", "density", ((int)displayDensity.Value).ToString());
@@ -581,7 +581,7 @@ internal sealed class MainForm : Form
     {
         var size = await RunAdbForSelected("shell", "wm", "size");
         var density = await RunAdbForSelected("shell", "wm", "density");
-        var sizeMatch = Regex.Matches(size, @"\d{3,5}x\\d{3,5}").Cast<Match>().LastOrDefault();
+        var sizeMatch = Regex.Matches(size, @"\d{3,5}x\d{3,5}").Cast<Match>().LastOrDefault();
         var densityMatch = Regex.Matches(density, @"\d{2,4}").Cast<Match>().LastOrDefault();
         if (sizeMatch is not null) displayResolution.Text = sizeMatch.Value;
         if (densityMatch is not null && int.TryParse(densityMatch.Value, out var dpi))
