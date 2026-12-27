@@ -66,6 +66,7 @@ internal sealed class MainForm : Form
         LabelTo(bar, "SDK");
         var sdkText = new Label { AutoSize = true, Text = "Detecting…", Margin = new Padding(2, 8, 8, 0) };
         bar.Controls.Add(sdkText);
+        ButtonTo(bar, "Install / Repair Android 13", SetupAndroid);
         ButtonTo(bar, "Refresh AVDs", RefreshAvds);
         LabelTo(bar, "AVD");
         bar.Controls.Add(avds);
@@ -92,9 +93,10 @@ internal sealed class MainForm : Form
         bar.Controls.Add(command);
 
         root.Controls.Add(output, 0, 2);
-        sdk = FindSdk();
-        sdkText.Text = sdk ?? "SDK not found";
-        Log(sdk is null ? "Android SDK not found. Install SDK Platform-Tools and Emulator, then set ANDROID_SDK_ROOT." : $"SDK: {sdk}");
+        sdk = FindSdk() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk");
+        sdkText.Text = sdk;
+        Log($"Android SDK directory: {sdk}");
+        Log("Use Install / Repair Android 13 to install or repair ADB, Emulator, API 33 and the Google APIs x86_64 image.");
         Log("* FPS target is informational: the Android Emulator does not expose a portable FPS-cap command-line switch.");
         Shown += async (_, _) => { await RefreshAvds(); await RefreshDevices(); };
     }
@@ -129,9 +131,7 @@ internal sealed class MainForm : Form
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk")
         };
         return candidates.FirstOrDefault(path =>
-            !string.IsNullOrWhiteSpace(path) &&
-            File.Exists(Path.Combine(path, "platform-tools", "adb.exe")) &&
-            File.Exists(Path.Combine(path, "emulator", "emulator.exe")));
+            !string.IsNullOrWhiteSpace(path) && Directory.Exists(path));
     }
 
     void Log(string message)
@@ -195,6 +195,89 @@ internal sealed class MainForm : Form
     }
 
     string? SelectedSerial => devices.SelectedItem?.ToString()?.Split(' ', 2)[0];
+
+    string SdkManager
+    {
+        get
+        {
+            if (sdk is null) throw new InvalidOperationException("SDK directory is not configured.");
+            var latest = Path.Combine(sdk, "cmdline-tools", "latest", "bin", "sdkmanager.bat");
+            if (File.Exists(latest)) return latest;
+            var toolsRoot = Path.Combine(sdk, "cmdline-tools");
+            if (Directory.Exists(toolsRoot))
+            {
+                var found = Directory.GetDirectories(toolsRoot)
+                    .OrderByDescending(Path.GetFileName)
+                    .Select(path => Path.Combine(path, "bin", "sdkmanager.bat"))
+                    .FirstOrDefault(File.Exists);
+                if (found is not null) return found;
+            }
+            throw new FileNotFoundException(
+                "Android SDK Command-line Tools are missing. Install Android Studio or the official command-line tools, then run this setup again.",
+                latest);
+        }
+    }
+
+    async Task<(int ExitCode, string Output)> RunSdkManager(params string[] arguments)
+    {
+        var manager = SdkManager;
+        var comspec = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
+        var start = new ProcessStartInfo(comspec)
+        {
+            UseShellExecute = false, RedirectStandardOutput = true,
+            RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true
+        };
+        start.ArgumentList.Add("/d");
+        start.ArgumentList.Add("/c");
+        var commandLine = $"call \"{manager}\" --sdk_root=\"{sdk}\" " +
+                          string.Join(" ", arguments.Select(a => $"\"{a.Replace("\"", "\\\"")}\""));
+        start.ArgumentList.Add(commandLine);
+        using var process = new Process { StartInfo = start };
+        process.Start();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        await process.StandardInput.WriteAsync(string.Concat(Enumerable.Repeat("y" + Environment.NewLine, 100)));
+        process.StandardInput.Close();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(45));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(true); } catch { }
+            throw new TimeoutException("Android SDK installation exceeded 45 minutes.");
+        }
+        var text = (await stdout) + (await stderr);
+        if (!string.IsNullOrWhiteSpace(text)) Log(text.Trim());
+        if (process.ExitCode != 0) Log($"sdkmanager exited with code {process.ExitCode}.");
+        return (process.ExitCode, text);
+    }
+
+    async Task SetupAndroid()
+    {
+        sdk ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk");
+        Directory.CreateDirectory(sdk);
+        Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk);
+        Environment.SetEnvironmentVariable("ANDROID_HOME", sdk);
+        [Environment]::SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk, EnvironmentVariableTarget.User);
+        Log("Starting Android 13 environment setup. Several gigabytes may be downloaded.");
+        Log("Accepting Android SDK licenses...");
+        var licenses = await RunSdkManager("--licenses");
+        if (licenses.ExitCode != 0)
+            throw new InvalidOperationException("Could not accept SDK licenses. Review the log and retry.");
+        Log("Installing Platform-Tools (ADB), Android Emulator, API 33 and Google APIs x86_64 image...");
+        var install = await RunSdkManager("--install", "platform-tools", "emulator", "platforms;android-33", "system-images;android-33;google_apis;x86_64");
+        if (install.ExitCode != 0)
+            throw new InvalidOperationException("Android components installation failed. Review the log, check internet access and available disk space, then retry.");
+        var missing = new[] { Adb, Emu }.Where(path => !File.Exists(path)).ToArray();
+        if (missing.Length > 0)
+            throw new InvalidOperationException("SDK installation completed but required files are missing: " + string.Join(", ", missing));
+        Log("Android SDK components installed successfully.");
+        var avdResult = await Exec(AvdManager, "create avd -n DroidX13_API_33 -k \"system-images;android-33;google_apis;x86_64\" -d pixel_6 --force");
+        if (avdResult.ExitCode != 0)
+            throw new InvalidOperationException("SDK is ready, but AVD creation failed. Use Create API 33 after checking the log.");
+        await RefreshAvds();
+        await RefreshDevices();
+        Log("Setup complete. Select DroidX13_API_33 and click Start.");
+    }
 
     async Task RefreshAvds()
     {
