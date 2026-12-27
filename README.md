@@ -40,7 +40,7 @@ The app can bootstrap a Java 17 runtime, SDK command-line tools, Android Emulato
 4. When setup completes, select `DroidX13_API_33` and click **Start**.
 5. Use **Install APK** to install an app, or enter an ADB command such as `shell getprop ro.build.version.release` and click **ADB Run**.
 
-By default, the SDK is installed to `%LOCALAPPDATA%\Android\Sdk`. If `ANDROID_SDK_ROOT` or `ANDROID_HOME` already points to an existing SDK directory, DroidX13 uses that location.
+By default, the SDK is installed to `%LOCALAPPDATA%\\Android\\Sdk`. Open the **Установка** tab to choose another drive or folder. DroidX13 saves the selected SDK path in `%LOCALAPPDATA%\\DroidX13\\settings.json` and reuses it on future launches. Java 17 is installed inside the selected SDK folder when no compatible Java runtime is available.
 
 ## Download the Windows app
 
