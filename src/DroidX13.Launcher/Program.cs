@@ -359,7 +359,7 @@ internal sealed class MainForm : Form
             throw new InvalidOperationException("SDK installation completed but required files are missing: " + string.Join(", ", missing));
         Log("Android SDK components installed successfully.");
         var existingAvds = await Exec(Emu, "-list-avds");
-        var alreadyExists = existingAvds.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)
+        var alreadyExists = existingAvds.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
             .Any(line => line.Trim().Equals("DroidX13_API_33", StringComparison.OrdinalIgnoreCase));
         if (alreadyExists)
             Log("AVD DroidX13_API_33 already exists; keeping its data.");
