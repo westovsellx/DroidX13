@@ -7,7 +7,7 @@ DroidX13 is not a separate virtualization engine. It installs and controls the o
 ## Features
 
 - One-click setup/repair of the Android 13 environment from inside the app.
-- Automatically downloads the official Android SDK Command-line Tools when missing.
+- Automatically installs a Java 17 runtime and downloads the official Android SDK Command-line Tools when missing.
 - Accepts SDK licenses and installs Android Platform-Tools (ADB), Android Emulator, Android 13 / API 33 and the Google APIs x86_64 system image.
 - Creates the `DroidX13_API_33` virtual device automatically while preserving an existing device and its data.
 - Detects SDK folders from `ANDROID_SDK_ROOT`, `ANDROID_HOME` and the standard Windows user SDK location.
@@ -24,7 +24,7 @@ DroidX13 is not a separate virtualization engine. It installs and controls the o
 - A compatible CPU with hardware virtualization enabled; Windows Hyper-V/WHPX support is recommended.
 - .NET 8 SDK only when building locally.
 
-The app can bootstrap the SDK command-line tools, Android Emulator, ADB and Android 13 system image. Android SDK downloads are provided by Google and are not bundled in the DroidX13 executable. The SDK manager requires a compatible Java runtime; Android Studio's bundled runtime or a supported JDK must be available on PATH.
+The app can bootstrap a Java 17 runtime, SDK command-line tools, Android Emulator, ADB and Android 13 system image. Android SDK downloads are provided by Google and are not bundled in the DroidX13 executable.
 
 ## First launch
 
