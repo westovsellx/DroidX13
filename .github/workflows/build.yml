@@ -1,28 +1,55 @@
 name: Build DroidX13
+
 on:
   push:
     branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Publish Windows x64
+
+      - name: Publish self-contained Windows x64 app
         run: dotnet publish src/DroidX13.Launcher/DroidX13.Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-      - uses: actions/upload-artifact@v4
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = "src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish/DroidX13.exe"
+          if (!(Test-Path $exe)) { throw "Publish output missing: $exe" }
+          Get-Item $exe | Format-List Name,Length,LastWriteTime
+
+      - name: Create portable ZIP
+        shell: pwsh
+        run: |
+          $publish = "src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish"
+          Compress-Archive -Path "$publish/*" -DestinationPath "DroidX13-win-x64.zip" -Force
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
         with:
           name: DroidX13-win-x64
-          path: src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish/
-      - name: Attach build to GitHub Release
+          path: |
+            src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish/
+            DroidX13-win-x64.zip
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Attach ZIP to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish/*
+          files: DroidX13-win-x64.zip
