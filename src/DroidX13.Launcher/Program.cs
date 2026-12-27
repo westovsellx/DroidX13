@@ -142,7 +142,7 @@ internal sealed class MainForm : Form
 
     static IEnumerable<string> ParseArguments(string commandLine)
     {
-        foreach (Match match in Regex.Matches(commandLine, @"\"(?:\\.|[^\"\\])*\"|\S+"))
+        foreach (Match match in Regex.Matches(commandLine, @"""(?:\\.|[^""\\])*""|\\S+"))
         {
             var value = match.Value;
             if (value.Length >= 2 && value[0] == '"' && value[^1] == '"')
