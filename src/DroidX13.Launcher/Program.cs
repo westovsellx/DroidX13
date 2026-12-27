@@ -116,7 +116,7 @@ internal sealed class MainForm : Form
         LabelTo(bar, "SDK");
         var sdkText = new Label { AutoSize = true, Text = "Detecting…", Margin = new Padding(2, 8, 8, 0) };
         bar.Controls.Add(sdkText);
-        ButtonTo(bar, "Установка", () => { tabs.SelectedTab = installPage; return Task.CompletedTask; });
+        ButtonTo(bar, "Install / Repair Android 13", SetupAndroid);
         ButtonTo(bar, "Refresh AVDs", RefreshAvds);
         LabelTo(bar, "AVD");
         bar.Controls.Add(avds);
