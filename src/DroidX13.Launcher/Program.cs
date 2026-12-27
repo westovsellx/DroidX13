@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text.RegularExpressions;
 
 namespace DroidX13.Launcher;
@@ -218,6 +219,40 @@ internal sealed class MainForm : Form
         }
     }
 
+    async Task EnsureCommandLineTools()
+    {
+        var latest = Path.Combine(sdk!, "cmdline-tools", "latest");
+        if (File.Exists(Path.Combine(latest, "bin", "sdkmanager.bat"))) return;
+
+        Log("Android SDK Command-line Tools not found. Downloading official Google tools...");
+        Directory.CreateDirectory(sdk!);
+        var zipPath = Path.Combine(Path.GetTempPath(), "droidx13-commandlinetools.zip");
+        var extractPath = Path.Combine(Path.GetTempPath(), "droidx13-commandlinetools-" + Guid.NewGuid().ToString("N"));
+        const string downloadUrl = "https://dl.google.com/android/repository/commandlinetools-win-13114758_latest.zip";
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+            using var response = await http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+            await using (var file = File.Create(zipPath))
+                await response.Content.CopyToAsync(file);
+            Directory.CreateDirectory(extractPath);
+            ZipFile.ExtractToDirectory(zipPath, extractPath, true);
+            var extracted = Path.Combine(extractPath, "cmdline-tools");
+            if (!File.Exists(Path.Combine(extracted, "bin", "sdkmanager.bat")))
+                throw new InvalidDataException("Google command-line tools archive has an unexpected layout.");
+            Directory.CreateDirectory(Path.GetDirectoryName(latest)!);
+            if (Directory.Exists(latest)) Directory.Delete(latest, true);
+            Directory.Move(extracted, latest);
+            Log("Official Android SDK Command-line Tools installed.");
+        }
+        finally
+        {
+            try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
+            try { if (Directory.Exists(extractPath)) Directory.Delete(extractPath, true); } catch { }
+        }
+    }
+
     async Task<(int ExitCode, string Output)> RunSdkManager(params string[] arguments)
     {
         var manager = SdkManager;
@@ -257,8 +292,9 @@ internal sealed class MainForm : Form
         Directory.CreateDirectory(sdk);
         Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk);
         Environment.SetEnvironmentVariable("ANDROID_HOME", sdk);
-        [Environment]::SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk, EnvironmentVariableTarget.User);
+        Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk, EnvironmentVariableTarget.User);
         Log("Starting Android 13 environment setup. Several gigabytes may be downloaded.");
+        await EnsureCommandLineTools();
         Log("Accepting Android SDK licenses...");
         var licenses = await RunSdkManager("--licenses");
         if (licenses.ExitCode != 0)
