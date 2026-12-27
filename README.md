@@ -12,7 +12,13 @@ DroidX13 is not a separate virtualization engine. It installs and controls the o
 - Creates the `DroidX13_API_33` virtual device automatically while preserving an existing device and its data.
 - Detects SDK folders from `ANDROID_SDK_ROOT`, `ANDROID_HOME` and the standard Windows user SDK location.
 - Lists, creates and deletes Android Virtual Devices.
-- Launches an AVD with configurable virtual CPU count, RAM, display resolution and GPU renderer.\n- Dedicated **Экран и графика** tab: apply/reset Android display resolution, DPI and orientation over ADB.\n- Configure Android window, transition and animator-duration scales, or disable all system animations.\n- Select automatic, host GPU or SwiftShader software rendering for the next emulator launch.
+- Dedicated installation manager with a user-selected SDK drive/folder, saved installation location, free-space check and retryable setup.
+- Display presets for 16:9, 16:10, 4:3, 4:2, 1:1, 9:16, 3:2, 18:9, 20:9, 21:9 and 4:5, with per-preset resolution and DPI configuration.
+- Device hardware profiles for Samsung, POCO, Infinix and Redmi, plus a generic Android profile.
+- Launches an AVD with configurable virtual CPU count, RAM, display resolution and GPU renderer.
+- Dedicated **Экран и графика** tab: apply/reset Android display resolution, DPI and orientation over ADB.
+- Configure Android window, transition and animator-duration scales, or disable all system animations.
+- Select automatic, host GPU or SwiftShader software rendering for the next emulator launch.
 - Lists connected ADB devices and targets the selected device for commands, APK installation and shutdown.
 - Publishes a self-contained Windows x64 application through GitHub Actions.
 
@@ -43,7 +49,7 @@ By default, the SDK is installed to `%LOCALAPPDATA%\Android\Sdk`. If `ANDROID_SD
 3. Download the `DroidX13-win-x64` artifact.
 4. Extract the ZIP and run `DroidX13.exe`.
 
-The application is self-contained with respect to .NET. Android SDK components are downloaded on first launch, not embedded in the EXE.
+The application is self-contained with respect to .NET. The avatar icon and JSON profile presets are included beside the EXE. Android SDK components are downloaded into the selected SDK folder, not embedded in the EXE.
 
 ## Build locally
 
@@ -53,7 +59,9 @@ dotnet publish src/DroidX13.Launcher/DroidX13.Launcher.csproj -c Release -r win-
 
 ## Notes and limitations
 
-- GPU renderer changes take effect after restarting the emulator. Display and animation settings are applied to the selected running ADB device.\n- The FPS target control is informational only. The Android Emulator does not provide a portable command-line FPS-cap switch; actual frame rate depends on host hardware, guest workload, rendering and display refresh rate.
+- GPU renderer changes take effect after restarting the emulator. Resolution and DPI are also written into the selected AVD's `config.ini` for subsequent launches.
+- Manufacturer/model profiles update the AVD hardware metadata and pass emulator startup system properties. They do not install Samsung/MIUI/HyperOS/XOS firmware and do not provide OEM certification or Google Play integrity. Display and animation settings are applied to the selected running ADB device.
+- The FPS target control is informational only. The Android Emulator does not provide a portable command-line FPS-cap switch; actual frame rate depends on host hardware, guest workload, rendering and display refresh rate.
 - The Android display opens in the official Emulator window; it is not embedded inside the DroidX13 control panel.
 - The default image is Google APIs (not Google Play). Google Play system images and proprietary Google services are not redistributed by this project.
 - SDK downloads can take a while and require several gigabytes of free disk space.
@@ -62,5 +70,7 @@ dotnet publish src/DroidX13.Launcher/DroidX13.Launcher.csproj -c Release -r win-
 ## Project layout
 
 - `src/DroidX13.Launcher/` — Windows Forms launcher and setup wizard.
+- `assets/DroidX13.ico` — DroidX13 application avatar/icon.
+- `Profiles/` — display-resolution and device preset JSON configurations.
 - `scripts/Install-Android13.ps1` — optional command-line Android 13 SDK installer.
 - `.github/workflows/build.yml` — Windows x64 build and artifact packaging.

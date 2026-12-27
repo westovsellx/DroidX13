@@ -2,8 +2,12 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 
 namespace DroidX13.Launcher;
+
+internal sealed record DisplayPreset(string Name, int Width, int Height, int Density);
+internal sealed record DevicePreset(string Name, string Manufacturer, string Brand, string Model, string Device);
 
 internal static class Program
 {
@@ -18,6 +22,14 @@ internal static class Program
 internal sealed class MainForm : Form
 {
     readonly ComboBox avds = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
+    readonly ComboBox resolutionProfile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
+    readonly ComboBox deviceProfile = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
+    readonly Label sdkPathLabel = new() { AutoSize = true, ForeColor = Color.White, MaximumSize = new Size(700, 0) };
+    readonly Label setupStatus = new() { AutoSize = true, ForeColor = Color.LightGreen, Text = "Готов к установке" };
+    readonly ProgressBar setupProgress = new() { Width = 520, Height = 18, Visible = false };
+    readonly SemaphoreSlim operationGate = new(1, 1);
+    List<DisplayPreset> displayPresets = new();
+    List<DevicePreset> devicePresets = new();
     readonly ComboBox devices = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
     readonly NumericUpDown cores = new() { Minimum = 1, Maximum = 16, Value = 4, Width = 60 };
     readonly NumericUpDown memory = new() { Minimum = 1024, Maximum = 32768, Increment = 512, Value = 4096, Width = 80 };
@@ -45,12 +57,21 @@ internal sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "DroidX13 — Android Emulator Manager";
-        Size = new Size(1100, 720);
-        MinimumSize = new Size(820, 560);
-        BackColor = Color.FromArgb(28, 33, 43);
+        Text = "DroidX13 — Android Emulator Studio";
+        Size = new Size(1240, 820);
+        MinimumSize = new Size(980, 680);
+        StartPosition = FormStartPosition.CenterScreen;
+        BackColor = Color.FromArgb(16, 21, 34);
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 9);
+        DoubleBuffered = true;
+        var appIconPath = Path.Combine(AppContext.BaseDirectory, "DroidX13.ico");
+        if (File.Exists(appIconPath))
+        {
+            try { Icon = new Icon(appIconPath); }
+            catch (Exception ex) { Log($"Could not load app icon: {ex.Message}"); }
+        }
+        LoadConfigurationData();
 
         orientation.Items.AddRange(new object[] { "Авто", "Портрет", "Альбомная" });
         orientation.SelectedIndex = 0;
@@ -64,17 +85,26 @@ internal sealed class MainForm : Form
         transitionAnimation.SelectedItem = "1";
         animatorDuration.SelectedItem = "1";
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(12) };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(12), BackColor = BackColor };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 68));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
 
-        root.Controls.Add(new Label
+        var header = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(24, 35, 57), Padding = new Padding(12, 6, 12, 6) };
+        var logo = new PictureBox { Size = new Size(54, 54), Location = new Point(8, 6), SizeMode = PictureBoxSizeMode.Zoom };
+        if (Icon is not null) logo.Image = Icon.ToBitmap();
+        header.Controls.Add(logo);
+        header.Controls.Add(new Label
         {
-            Text = "DroidX13  |  Android 13 Emulator Control",
-            Dock = DockStyle.Fill, ForeColor = Color.DeepSkyBlue,
-            Font = new Font("Segoe UI", 16, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft
-        }, 0, 0);
+            Text = "DroidX13", Location = new Point(76, 8), AutoSize = true,
+            ForeColor = Color.FromArgb(90, 220, 255), Font = new Font("Segoe UI", 20, FontStyle.Bold)
+        });
+        header.Controls.Add(new Label
+        {
+            Text = "ANDROID EMULATOR STUDIO  •  API 33", Location = new Point(79, 40), AutoSize = true,
+            ForeColor = Color.FromArgb(174, 190, 218), Font = new Font("Segoe UI", 8, FontStyle.Bold)
+        });
+        root.Controls.Add(header, 0, 0);
 
         var bar = new FlowLayoutPanel
         {
@@ -86,7 +116,7 @@ internal sealed class MainForm : Form
         LabelTo(bar, "SDK");
         var sdkText = new Label { AutoSize = true, Text = "Detecting…", Margin = new Padding(2, 8, 8, 0) };
         bar.Controls.Add(sdkText);
-        ButtonTo(bar, "Install / Repair Android 13", SetupAndroid);
+        ButtonTo(bar, "Установка", () => { tabs.SelectedTab = installPage; return Task.CompletedTask; });
         ButtonTo(bar, "Refresh AVDs", RefreshAvds);
         LabelTo(bar, "AVD");
         bar.Controls.Add(avds);
@@ -115,8 +145,10 @@ internal sealed class MainForm : Form
         var tabs = new TabControl { Dock = DockStyle.Fill };
         var managementPage = new TabPage("Управление") { BackColor = BackColor, ForeColor = ForeColor };
         var settingsPage = new TabPage("Экран и графика") { BackColor = BackColor, ForeColor = ForeColor };
+        var installPage = new TabPage("Установка") { BackColor = BackColor, ForeColor = ForeColor };
         tabs.TabPages.Add(managementPage);
         tabs.TabPages.Add(settingsPage);
+        tabs.TabPages.Add(installPage);
         root.Controls.Add(tabs, 0, 1);
 
         var managementLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(4) };
@@ -127,12 +159,172 @@ internal sealed class MainForm : Form
         managementLayout.Controls.Add(output, 0, 1);
 
         BuildDisplaySettingsPage(settingsPage);
+        BuildSetupPage(installPage);
         sdk = FindSdk() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk");
-        sdkText.Text = sdk;
+        sdkPathLabel.Text = sdk;
+        resolutionProfile.SelectedIndex = displayPresets.Count > 0 ? 0 : -1;
+        deviceProfile.SelectedIndex = devicePresets.Count > 0 ? 0 : -1;
+        if (resolutionProfile.SelectedItem is DisplayPreset initialPreset)
+        {
+            resolution.Text = $"{initialPreset.Width}x{initialPreset.Height}";
+            displayResolution.Text = resolution.Text;
+            displayDensity.Value = initialPreset.Density;
+        }
         Log($"Android SDK directory: {sdk}");
         Log("Use Install / Repair Android 13 to install or repair ADB, Emulator, API 33 and the Google APIs x86_64 image.");
         Log("* FPS target is informational: the Android Emulator does not expose a portable FPS-cap command-line switch.");
         Shown += async (_, _) => { await RefreshAvds(); await RefreshDevices(); };
+    }
+
+    void LoadConfigurationData()
+    {
+        var profilesDirectory = Path.Combine(AppContext.BaseDirectory, "Profiles");
+        try
+        {
+            var displayFile = Path.Combine(profilesDirectory, "display-profiles.json");
+            if (File.Exists(displayFile))
+                displayPresets = JsonSerializer.Deserialize<List<DisplayPreset>>(File.ReadAllText(displayFile)) ?? new();
+            var deviceFile = Path.Combine(profilesDirectory, "device-profiles.json");
+            if (File.Exists(deviceFile))
+                devicePresets = JsonSerializer.Deserialize<List<DevicePreset>>(File.ReadAllText(deviceFile)) ?? new();
+        }
+        catch (Exception ex) { Log($"Profile configuration could not be loaded: {ex.Message}"); }
+
+        if (displayPresets.Count == 0)
+            displayPresets = new()
+            {
+                new("9:16 • Full HD",1080,1920,420), new("16:9 • Full HD",1920,1080,320),
+                new("16:10 • WUXGA",1920,1200,320), new("4:3 • Classic",1440,1080,320),
+                new("4:2 • Wide",1600,800,280), new("1:1 • Square",1080,1080,320),
+                new("3:2 • Photo",1620,1080,320), new("18:9 • Modern",2160,1080,420),
+                new("20:9 • Tall",2400,1080,440), new("21:9 • Ultra-wide",2520,1080,320),
+                new("4:5 • Social",1080,1350,360)
+            };
+        if (devicePresets.Count == 0)
+            devicePresets = new()
+            {
+                new("Samsung Galaxy S24", "samsung", "samsung", "Galaxy S24", "e1q"),
+                new("POCO F6", "Xiaomi", "POCO", "POCO F6", "peridot"),
+                new("Infinix GT 20 Pro", "Infinix", "Infinix", "GT 20 Pro", "x6871"),
+                new("Redmi Note 13 Pro", "Xiaomi", "Redmi", "Redmi Note 13 Pro", "garnet"),
+                new("Generic Android", "Google", "google", "DroidX13 Virtual Device", "droidx13")
+            };
+        resolutionProfile.DataSource = displayPresets;
+        resolutionProfile.DisplayMember = nameof(DisplayPreset.Name);
+        deviceProfile.DataSource = devicePresets;
+        deviceProfile.DisplayMember = nameof(DevicePreset.Name);
+        resolutionProfile.SelectedIndexChanged += (_, _) =>
+        {
+            if (resolutionProfile.SelectedItem is DisplayPreset preset)
+            {
+                resolution.Text = $"{preset.Width}x{preset.Height}";
+                displayResolution.Text = resolution.Text;
+                displayDensity.Value = Math.Clamp(preset.Density, (int)displayDensity.Minimum, (int)displayDensity.Maximum);
+            }
+        };
+    }
+
+    void BuildSetupPage(Control page)
+    {
+        var panel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(24),
+            FlowDirection = FlowDirection.TopDown, WrapContents = false,
+            BackColor = Color.FromArgb(21, 29, 45)
+        };
+        page.Controls.Add(panel);
+        panel.Controls.Add(new Label
+        {
+            Text = "Менеджер установки Android 13",
+            AutoSize = true, ForeColor = Color.FromArgb(90, 220, 255),
+            Font = new Font("Segoe UI", 18, FontStyle.Bold), Margin = new Padding(4, 4, 4, 8)
+        });
+        panel.Controls.Add(new Label
+        {
+            Text = "Выбери диск или папку для Android SDK. В выбранное место будут загружены ADB, Android Emulator, Java tools и образ Android 13.",
+            AutoSize = true, MaximumSize = new Size(900, 0), ForeColor = Color.Gainsboro,
+            Margin = new Padding(4, 0, 4, 16)
+        });
+        var location = new GroupBox
+        {
+            Text = "Папка установки SDK", Width = 920, Height = 150,
+            ForeColor = Color.LightSteelBlue, BackColor = Color.FromArgb(31, 43, 64),
+            Padding = new Padding(14)
+        };
+        var locationLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+        locationLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        locationLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        location.Controls.Add(locationLayout);
+        locationLayout.Controls.Add(sdkPathLabel, 0, 0);
+        locationLayout.SetColumnSpan(sdkPathLabel, 2);
+        var choose = new Button { Text = "Выбрать диск / папку…", AutoSize = true, BackColor = Color.FromArgb(0, 130, 180), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+        choose.Click += async (_, _) => await ChooseSdkFolder();
+        locationLayout.Controls.Add(choose, 0, 1);
+        var open = new Button { Text = "Открыть папку", AutoSize = true, BackColor = Color.FromArgb(50, 66, 91), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+        open.Click += (_, _) =>
+        {
+            if (sdk is not null && Directory.Exists(sdk))
+                Process.Start(new ProcessStartInfo("explorer.exe", sdk) { UseShellExecute = true });
+        };
+        locationLayout.Controls.Add(open, 1, 1);
+        panel.Controls.Add(location);
+
+        var actions = new FlowLayoutPanel { Width = 920, Height = 70, WrapContents = true, Padding = new Padding(4) };
+        var install = new Button
+        {
+            Text = "УСТАНОВИТЬ / ВОССТАНОВИТЬ ANDROID 13", AutoSize = true, Height = 42,
+            BackColor = Color.FromArgb(0, 145, 190), ForeColor = Color.White,
+            Font = new Font("Segoe UI", 10, FontStyle.Bold), FlatStyle = FlatStyle.Flat,
+            Padding = new Padding(12, 4, 12, 4)
+        };
+        install.Click += async (_, _) =>
+        {
+            install.Enabled = false;
+            if (!await operationGate.WaitAsync(0))
+            {
+                install.Enabled = true;
+                setupStatus.Text = "Другая операция уже выполняется";
+                return;
+            }
+            try { await SetupAndroid(); }
+            catch (Exception ex)
+            {
+                setupStatus.Text = "Установка не завершена — смотри журнал";
+                setupStatus.ForeColor = Color.OrangeRed;
+                Log($"SETUP ERROR: {ex}");
+                MessageBox.Show(ex.Message, "DroidX13 — установка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally { operationGate.Release(); install.Enabled = true; }
+        };
+        actions.Controls.Add(install);
+        actions.Controls.Add(setupProgress);
+        panel.Controls.Add(actions);
+        panel.Controls.Add(setupStatus);
+        panel.Controls.Add(new Label
+        {
+            Text = "Установка скачивает официальные компоненты Google и Eclipse Temurin. Рекомендуется не менее 15 ГБ свободного места и стабильное интернет-соединение.",
+            AutoSize = true, MaximumSize = new Size(900, 0), ForeColor = Color.Silver,
+            Margin = new Padding(4, 14, 4, 4)
+        });
+        panel.Controls.Add(new Label
+        {
+            Text = "Все действия выполняются в фоне, окно остаётся отзывчивым. Если загрузка оборвётся, запусти восстановление повторно.",
+            AutoSize = true, MaximumSize = new Size(900, 0), ForeColor = Color.Silver
+        });
+    }
+
+    async Task ChooseSdkFolder()
+    {
+        using var dialog = new FolderBrowserDialog
+        {
+            Description = "Выбери папку установки Android SDK. Можно выбрать диск и создать папку Android\\Sdk.",
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = true,
+            SelectedPath = sdk is not null && Directory.Exists(sdk) ? sdk : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        SetSdkDirectory(dialog.SelectedPath);
+        await Task.CompletedTask;
     }
 
     static void LabelTo(Control parent, string text) =>
@@ -149,17 +341,67 @@ internal sealed class MainForm : Form
         button.Click += async (_, _) =>
         {
             button.Enabled = false;
+            if (!await operationGate.WaitAsync(0))
+            {
+                button.Enabled = true;
+                Log("Another operation is already running. Please wait until it finishes.");
+                return;
+            }
             try { await action(); }
             catch (Exception ex) { MessageBox.Show(ex.Message, "DroidX13", MessageBoxButtons.OK, MessageBoxIcon.Error); Log($"ERROR: {ex.Message}"); }
-            finally { button.Enabled = true; }
+            finally { operationGate.Release(); button.Enabled = true; }
         };
         parent.Controls.Add(button);
     }
 
+    string SettingsFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DroidX13", "settings.json");
+
+    string? ReadSavedSdkPath()
+    {
+        try
+        {
+            if (!File.Exists(SettingsFile)) return null;
+            using var json = JsonDocument.Parse(File.ReadAllText(SettingsFile));
+            return json.RootElement.TryGetProperty("sdkPath", out var value) ? value.GetString() : null;
+        }
+        catch { return null; }
+    }
+
+    void SaveSdkPath()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
+        File.WriteAllText(SettingsFile, JsonSerializer.Serialize(new { sdkPath = sdk }, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    void SetSdkDirectory(string path)
+    {
+        sdk = Path.GetFullPath(path);
+        Directory.CreateDirectory(sdk);
+        Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk);
+        Environment.SetEnvironmentVariable("ANDROID_HOME", sdk);
+        Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk, EnvironmentVariableTarget.User);
+        Environment.SetEnvironmentVariable("ANDROID_HOME", sdk, EnvironmentVariableTarget.User);
+        SaveSdkPath();
+        sdkPathLabel.Text = sdk;
+        Log($"SDK installation location set to: {sdk}");
+    }
+
     static string? FindSdk()
     {
+        var saved = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DroidX13", "settings.json");
+        string? configured = null;
+        try
+        {
+            if (File.Exists(saved))
+            {
+                using var json = JsonDocument.Parse(File.ReadAllText(saved));
+                if (json.RootElement.TryGetProperty("sdkPath", out var value)) configured = value.GetString();
+            }
+        }
+        catch { }
         var candidates = new[]
         {
+            configured,
             Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT"),
             Environment.GetEnvironmentVariable("ANDROID_HOME"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk")
@@ -379,39 +621,78 @@ internal sealed class MainForm : Form
     async Task SetupAndroid()
     {
         sdk ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk");
-        Directory.CreateDirectory(sdk);
-        Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk);
-        Environment.SetEnvironmentVariable("ANDROID_HOME", sdk);
-        Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk, EnvironmentVariableTarget.User);
-        Log("Starting Android 13 environment setup. Several gigabytes may be downloaded.");
-        await EnsureJavaRuntime();
-        await EnsureCommandLineTools();
-        Log("Accepting Android SDK licenses...");
-        var licenses = await RunSdkManager("--licenses");
-        if (licenses.ExitCode != 0)
-            throw new InvalidOperationException("Could not accept SDK licenses. Review the log and retry.");
-        Log("Installing Platform-Tools (ADB), Android Emulator, API 33 and Google APIs x86_64 image...");
-        var install = await RunSdkManager("--install", "platform-tools", "emulator", "platforms;android-33", "system-images;android-33;google_apis;x86_64");
-        if (install.ExitCode != 0)
-            throw new InvalidOperationException("Android components installation failed. Review the log, check internet access and available disk space, then retry.");
-        var missing = new[] { Adb, Emu }.Where(path => !File.Exists(path)).ToArray();
-        if (missing.Length > 0)
-            throw new InvalidOperationException("SDK installation completed but required files are missing: " + string.Join(", ", missing));
-        Log("Android SDK components installed successfully.");
-        var existingAvds = await Exec(Emu, "-list-avds");
-        var alreadyExists = existingAvds.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-            .Any(line => line.Trim().Equals("DroidX13_API_33", StringComparison.OrdinalIgnoreCase));
-        if (alreadyExists)
-            Log("AVD DroidX13_API_33 already exists; keeping its data.");
-        else
+        SetSdkDirectory(sdk);
+        setupProgress.Visible = true;
+        setupProgress.Style = ProgressBarStyle.Marquee;
+        setupProgress.MarqueeAnimationSpeed = 24;
+        setupStatus.Text = "Подготовка SDK и загрузка компонентов…";
+        setupStatus.ForeColor = Color.DeepSkyBlue;
+        try
         {
-            var avdResult = await Exec(AvdManager, "create avd -n DroidX13_API_33 -k \"system-images;android-33;google_apis;x86_64\" -d pixel_6");
-            if (avdResult.ExitCode != 0)
-                throw new InvalidOperationException("SDK is ready, but AVD creation failed. Use Create API 33 after checking the log.");
+            var driveRoot = Path.GetPathRoot(Path.GetFullPath(sdk));
+            if (!string.IsNullOrWhiteSpace(driveRoot))
+            {
+                try
+                {
+                    var drive = new DriveInfo(driveRoot);
+                    var freeGb = drive.AvailableFreeSpace / 1024d / 1024d / 1024d;
+                    Log($"Free space on {driveRoot}: {freeGb:F1} GB.");
+                    if (freeGb < 8)
+                        throw new IOException($"На диске {driveRoot} осталось только {freeGb:F1} ГБ. Освободи место или выбери другой диск (рекомендуется 15 ГБ и более).");
+                    if (freeGb < 15)
+                        Log("WARNING: Less than 15 GB free. Setup may fail if the SDK grows or temporary files accumulate.");
+                }
+                catch (DriveNotFoundException) { throw new IOException($"Не удалось определить диск установки: {driveRoot}"); }
+            }
+            Directory.CreateDirectory(sdk);
+            Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk);
+            Environment.SetEnvironmentVariable("ANDROID_HOME", sdk);
+            Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk, EnvironmentVariableTarget.User);
+            Environment.SetEnvironmentVariable("ANDROID_HOME", sdk, EnvironmentVariableTarget.User);
+            Log("Starting Android 13 environment setup. Several gigabytes may be downloaded.");
+            await EnsureJavaRuntime();
+            await EnsureCommandLineTools();
+            Log("Accepting Android SDK licenses...");
+            var licenses = await RunSdkManager("--licenses");
+            if (licenses.ExitCode != 0)
+                throw new InvalidOperationException("Could not accept SDK licenses. Review the log and retry.");
+            Log("Installing Platform-Tools (ADB), Android Emulator, API 33 and Google APIs x86_64 image...");
+            var install = await RunSdkManager("--install", "platform-tools", "emulator", "platforms;android-33", "system-images;android-33;google_apis;x86_64");
+            if (install.ExitCode != 0)
+                throw new InvalidOperationException("Android components installation failed. Review the log, check internet access and available disk space, then retry.");
+            var missing = new[] { Adb, Emu }.Where(path => !File.Exists(path)).ToArray();
+            if (missing.Length > 0)
+                throw new InvalidOperationException("SDK installation completed but required files are missing: " + string.Join(", ", missing));
+            Log("Android SDK components installed successfully.");
+            var existingAvds = await Exec(Emu, "-list-avds");
+            var alreadyExists = existingAvds.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Any(line => line.Trim().Equals("DroidX13_API_33", StringComparison.OrdinalIgnoreCase));
+            if (alreadyExists)
+                Log("AVD DroidX13_API_33 already exists; keeping its data.");
+            else
+            {
+                var avdResult = await Exec(AvdManager, "create avd -n DroidX13_API_33 -k \"system-images;android-33;google_apis;x86_64\" -d pixel_6");
+                if (avdResult.ExitCode != 0)
+                    throw new InvalidOperationException("SDK is ready, but AVD creation failed. Use Create API 33 after checking the log.");
+            }
+            await RefreshAvds();
+            await RefreshDevices();
+            setupStatus.Text = "Android 13 установлен и готов к запуску";
+            setupStatus.ForeColor = Color.LightGreen;
+            Log($"Setup complete. SDK path: {sdk}");
         }
-        await RefreshAvds();
-        await RefreshDevices();
-        Log("Setup complete. Select DroidX13_API_33 and click Start.");
+        catch
+        {
+            setupStatus.Text = "Установка не завершена — проверь журнал и повтори";
+            setupStatus.ForeColor = Color.OrangeRed;
+            throw;
+        }
+        finally
+        {
+            setupProgress.Style = ProgressBarStyle.Blocks;
+            setupProgress.MarqueeAnimationSpeed = 0;
+            setupProgress.Visible = false;
+        }
     }
 
     void BuildDisplaySettingsPage(Control page)
@@ -444,16 +725,36 @@ internal sealed class MainForm : Form
         };
         var displayRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, AutoScroll = true };
         displayGroup.Controls.Add(displayRow);
+        AddSettingLabel(displayRow, "Готовый формат");
+        displayRow.Controls.Add(resolutionProfile);
         AddSettingLabel(displayRow, "Разрешение");
         displayRow.Controls.Add(displayResolution);
         AddSettingLabel(displayRow, "DPI");
         displayRow.Controls.Add(displayDensity);
         AddSettingLabel(displayRow, "Ориентация");
         displayRow.Controls.Add(orientation);
+        AddSettingButton(displayRow, "Применить профиль", ApplyDisplaySettings);
         AddSettingButton(displayRow, "Применить экран", ApplyDisplaySettings);
         AddSettingButton(displayRow, "Сбросить экран", ResetDisplaySettings);
         AddSettingButton(displayRow, "Прочитать", ReadDisplaySettings);
         panel.Controls.Add(displayGroup);
+
+        var deviceGroup = new GroupBox
+        {
+            Text = "Профиль устройства", ForeColor = Color.LightSteelBlue, Width = 850, Height = 105,
+            Padding = new Padding(12), BackColor = Color.FromArgb(38, 45, 58)
+        };
+        var deviceRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true };
+        deviceGroup.Controls.Add(deviceRow);
+        AddSettingLabel(deviceRow, "Производитель / модель");
+        deviceRow.Controls.Add(deviceProfile);
+        deviceRow.Controls.Add(new Label
+        {
+            Text = "Профиль меняет аппаратные метаданные AVD и стартовые свойства Android. Это не OEM-прошивка и не сертификация Play Protect.",
+            AutoSize = true, MaximumSize = new Size(780, 0), ForeColor = Color.Gainsboro,
+            Margin = new Padding(8, 8, 4, 4)
+        });
+        panel.Controls.Add(deviceGroup);
 
         var graphicsGroup = new GroupBox
         {
@@ -544,7 +845,12 @@ internal sealed class MainForm : Form
         process.Start();
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
+        try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(60)); }
+        catch (TimeoutException)
+        {
+            try { process.Kill(true); } catch { }
+            throw new TimeoutException("ADB did not respond within 60 seconds. Check whether the emulator is still booting.");
+        }
         var result = (await stdout) + (await stderr);
         if (process.ExitCode != 0)
             throw new InvalidOperationException($"ADB command failed ({process.ExitCode}): {result.Trim()}");
@@ -557,6 +863,13 @@ internal sealed class MainForm : Form
             throw new InvalidOperationException("Разрешение должно быть в формате 1080x1920.");
         await RunAdbForSelected("shell", "wm", "size", displayResolution.Text.Trim());
         await RunAdbForSelected("shell", "wm", "density", ((int)displayDensity.Value).ToString());
+        resolution.Text = displayResolution.Text.Trim();
+        if (avds.SelectedItem is string avdName)
+        {
+            var dimensions = displayResolution.Text.Trim().Split('x');
+            var selectedDevice = deviceProfile.SelectedItem as DevicePreset ?? devicePresets.First();
+            ApplyAvdConfiguration(avdName, int.Parse(dimensions[0]), int.Parse(dimensions[1]), (int)displayDensity.Value, selectedDevice);
+        }
         var mode = orientation.SelectedIndex;
         if (mode == 0)
             await RunAdbForSelected("shell", "settings", "put", "system", "accelerometer_rotation", "1");
@@ -583,7 +896,7 @@ internal sealed class MainForm : Form
         var density = await RunAdbForSelected("shell", "wm", "density");
         var sizeMatch = Regex.Matches(size, @"\d{3,5}x\d{3,5}").Cast<Match>().LastOrDefault();
         var densityMatch = Regex.Matches(density, @"\d{2,4}").Cast<Match>().LastOrDefault();
-        if (sizeMatch is not null) displayResolution.Text = sizeMatch.Value;
+        if (sizeMatch is not null) { displayResolution.Text = sizeMatch.Value; resolution.Text = sizeMatch.Value; }
         if (densityMatch is not null && int.TryParse(densityMatch.Value, out var dpi))
             displayDensity.Value = Math.Clamp(dpi, (int)displayDensity.Minimum, (int)displayDensity.Maximum);
         Log($"Current display: {size}; {density}.");
@@ -663,6 +976,54 @@ internal sealed class MainForm : Form
         await RefreshAvds();
     }
 
+    string FindAvdConfigPath(string avdName)
+    {
+        var avdRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".android", "avd");
+        var pointerFile = Path.Combine(avdRoot, avdName + ".ini");
+        if (File.Exists(pointerFile))
+        {
+            foreach (var line in File.ReadAllLines(pointerFile))
+            {
+                if (line.StartsWith("path=", StringComparison.OrdinalIgnoreCase))
+                {
+                    var path = line[5..].Trim();
+                    if (Directory.Exists(path)) return Path.Combine(path, "config.ini");
+                }
+            }
+        }
+        return Path.Combine(avdRoot, avdName + ".avd", "config.ini");
+    }
+
+    void ApplyAvdConfiguration(string avdName, int width, int height, int density, DevicePreset device)
+    {
+        var configPath = FindAvdConfigPath(avdName);
+        if (!File.Exists(configPath))
+        {
+            Log($"AVD config.ini not found for {avdName}; using emulator launch properties only.");
+            return;
+        }
+        var values = new Dictionary<string, string>
+        {
+            ["hw.lcd.width"] = width.ToString(),
+            ["hw.lcd.height"] = height.ToString(),
+            ["hw.lcd.density"] = density.ToString(),
+            ["hw.device.manufacturer"] = device.Manufacturer,
+            ["hw.device.name"] = device.Model,
+            ["hw.device"] = device.Device,
+            ["hw.gpu.enabled"] = "yes"
+        };
+        var lines = File.ReadAllLines(configPath).Where(line =>
+        {
+            var separator = line.IndexOf('=');
+            return separator < 0 || !values.ContainsKey(line[..separator].Trim());
+        }).ToList();
+        lines.AddRange(values.Select(pair => $"{pair.Key}={pair.Value}"));
+        var temp = configPath + ".droidx13.tmp";
+        File.WriteAllLines(temp, lines);
+        File.Move(temp, configPath, true);
+        Log($"Saved display/device profile to {Path.GetFileName(configPath)}.");
+    }
+
     async Task StartEmulator()
     {
         if (sdk is null || avds.SelectedItem is not string name) throw new InvalidOperationException("Select an AVD first.");
@@ -675,11 +1036,25 @@ internal sealed class MainForm : Form
             WorkingDirectory = Path.GetDirectoryName(Emu)!
         };
         var selectedGpu = gpuMode.SelectedItem?.ToString() ?? "auto";
+        var selectedDevice = deviceProfile.SelectedItem as DevicePreset ?? devicePresets.First();
+        var size = resolution.Text.Split('x');
+        ApplyAvdConfiguration(name, int.Parse(size[0]), int.Parse(size[1]), (int)displayDensity.Value, selectedDevice);
         foreach (var arg in new[] { "-avd", name, "-no-boot-anim", "-gpu", selectedGpu, "-cores", ((int)cores.Value).ToString(), "-memory", ((int)memory.Value).ToString(), "-skin", resolution.Text })
             start.ArgumentList.Add(arg);
+        foreach (var property in new[]
+        {
+            $"ro.product.manufacturer={selectedDevice.Manufacturer}",
+            $"ro.product.brand={selectedDevice.Brand}",
+            $"ro.product.model={selectedDevice.Model}",
+            $"ro.product.device={selectedDevice.Device}"
+        })
+        {
+            start.ArgumentList.Add("-prop");
+            start.ArgumentList.Add(property);
+        }
 
         emulator = Process.Start(start) ?? throw new InvalidOperationException("Windows could not start the Android Emulator.");
-        Log($"Launching '{name}' (CPU {cores.Value}, RAM {memory.Value} MB, {resolution.Text}, GPU {selectedGpu}).");
+        Log($"Launching '{name}' (CPU {cores.Value}, RAM {memory.Value} MB, {resolution.Text}, GPU {selectedGpu}, device {selectedDevice.Name}).");
         Log("The FPS target field is informational; actual frame rate depends on emulator, host GPU and display.");
         await Task.Delay(1500);
         await RefreshDevices();

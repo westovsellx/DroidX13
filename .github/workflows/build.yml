@@ -38,7 +38,7 @@ jobs:
           $publish = "src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish"
           $exe = Join-Path $publish "DroidX13.exe"
           if (!(Test-Path $exe)) { throw "Executable missing: $exe" }
-          Compress-Archive -Path $exe -DestinationPath "DroidX13-win-x64.zip" -Force
+          Compress-Archive -Path (Join-Path $publish "*") -DestinationPath "DroidX13-win-x64.zip" -Force
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4

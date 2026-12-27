@@ -1,0 +1,37 @@
+[
+  {
+    "Name": "Samsung Galaxy S24",
+    "Manufacturer": "samsung",
+    "Brand": "samsung",
+    "Model": "Galaxy S24",
+    "Device": "e1q"
+  },
+  {
+    "Name": "POCO F6",
+    "Manufacturer": "Xiaomi",
+    "Brand": "POCO",
+    "Model": "POCO F6",
+    "Device": "peridot"
+  },
+  {
+    "Name": "Infinix GT 20 Pro",
+    "Manufacturer": "Infinix",
+    "Brand": "Infinix",
+    "Model": "GT 20 Pro",
+    "Device": "x6871"
+  },
+  {
+    "Name": "Redmi Note 13 Pro",
+    "Manufacturer": "Xiaomi",
+    "Brand": "Redmi",
+    "Model": "Redmi Note 13 Pro",
+    "Device": "garnet"
+  },
+  {
+    "Name": "Generic Android",
+    "Manufacturer": "Google",
+    "Brand": "google",
+    "Model": "DroidX13 Virtual Device",
+    "Device": "droidx13"
+  }
+]
