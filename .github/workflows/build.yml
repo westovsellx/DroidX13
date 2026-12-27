@@ -32,6 +32,22 @@ jobs:
           if (!(Test-Path $exe)) { throw "Publish output missing: $exe" }
           Get-Item $exe | Format-List Name,Length,LastWriteTime
 
+      - name: Validate packaged profiles and icon
+        shell: pwsh
+        run: |
+          $publish = "src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish"
+          $display = Join-Path $publish "Profiles/display-profiles.json"
+          $devices = Join-Path $publish "Profiles/device-profiles.json"
+          $icon = Join-Path $publish "DroidX13.ico"
+          if (!(Test-Path $display)) { throw "Display profiles missing from publish output" }
+          if (!(Test-Path $devices)) { throw "Device profiles missing from publish output" }
+          if (!(Test-Path $icon)) { throw "DroidX13 icon missing from publish output" }
+          $displayProfiles = Get-Content $display -Raw | ConvertFrom-Json
+          $deviceProfiles = Get-Content $devices -Raw | ConvertFrom-Json
+          if ($displayProfiles.Count -lt 5) { throw "Expected at least five display profiles" }
+          if ($deviceProfiles.Count -lt 4) { throw "Expected at least four device profiles" }
+          Write-Host "Validated $($displayProfiles.Count) display profiles and $($deviceProfiles.Count) device profiles."
+
       - name: Create portable ZIP
         shell: pwsh
         run: |
@@ -39,6 +55,12 @@ jobs:
           $exe = Join-Path $publish "DroidX13.exe"
           if (!(Test-Path $exe)) { throw "Executable missing: $exe" }
           Compress-Archive -Path (Join-Path $publish "*") -DestinationPath "DroidX13-win-x64.zip" -Force
+          $archive = [System.IO.Compression.ZipFile]::OpenRead("DroidX13-win-x64.zip")
+          try {
+            foreach ($required in @("DroidX13.exe", "DroidX13.ico", "Profiles/display-profiles.json", "Profiles/device-profiles.json")) {
+              if (!($archive.Entries.FullName -contains $required)) { throw "Portable ZIP is missing $required" }
+            }
+          } finally { $archive.Dispose() }
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4

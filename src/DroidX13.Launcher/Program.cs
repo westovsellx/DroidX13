@@ -502,6 +502,28 @@ internal sealed class MainForm : Form
         }
     }
 
+    async Task<bool> IsJava17OrNewer(string javaExecutable)
+    {
+        try
+        {
+            var start = new ProcessStartInfo(javaExecutable, "-version")
+            {
+                UseShellExecute = false, RedirectStandardOutput = true,
+                RedirectStandardError = true, CreateNoWindow = true
+            };
+            using var process = new Process { StartInfo = start };
+            process.Start();
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            var versionText = (await stdout) + (await stderr);
+            var match = Regex.Match(versionText, @"(?:version ""(?:1\.)?|openjdk )(?<major>\d+)");
+            return process.ExitCode == 0 && match.Success &&
+                   int.TryParse(match.Groups["major"].Value, out var major) && major >= 17;
+        }
+        catch { return false; }
+    }
+
     async Task EnsureJavaRuntime()
     {
         var candidates = new List<string>();
@@ -515,14 +537,28 @@ internal sealed class MainForm : Form
         candidates.AddRange((Environment.GetEnvironmentVariable("PATH") ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(path => Path.Combine(path.Trim('"'), "java.exe")));
-        var javaExe = candidates.FirstOrDefault(File.Exists);
+        string? javaExe = null;
+        foreach (var candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (File.Exists(candidate) && await IsJava17OrNewer(candidate))
+            {
+                javaExe = candidate;
+                break;
+            }
+        }
 
         var legacyRuntimeRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DroidX13", "Java17");
         if (javaExe is null && Directory.Exists(legacyRuntimeRoot))
-            javaExe = Directory.GetFiles(legacyRuntimeRoot, "java.exe", SearchOption.AllDirectories).FirstOrDefault();
+        {
+            foreach (var candidate in Directory.GetFiles(legacyRuntimeRoot, "java.exe", SearchOption.AllDirectories))
+                if (await IsJava17OrNewer(candidate)) { javaExe = candidate; break; }
+        }
         var runtimeRoot = Path.Combine(sdk ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk"), ".droidx13-java17");
         if (javaExe is null && Directory.Exists(runtimeRoot))
-            javaExe = Directory.GetFiles(runtimeRoot, "java.exe", SearchOption.AllDirectories).FirstOrDefault();
+        {
+            foreach (var candidate in Directory.GetFiles(runtimeRoot, "java.exe", SearchOption.AllDirectories))
+                if (await IsJava17OrNewer(candidate)) { javaExe = candidate; break; }
+        }
 
         if (javaExe is null)
         {
@@ -540,7 +576,8 @@ internal sealed class MainForm : Form
                 ZipFile.ExtractToDirectory(zipPath, runtimeRoot, true);
             }
             finally { try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { } }
-            javaExe = Directory.GetFiles(runtimeRoot, "java.exe", SearchOption.AllDirectories).FirstOrDefault();
+            foreach (var candidate in Directory.GetFiles(runtimeRoot, "java.exe", SearchOption.AllDirectories))
+                if (await IsJava17OrNewer(candidate)) { javaExe = candidate; break; }
         }
 
         if (javaExe is null)

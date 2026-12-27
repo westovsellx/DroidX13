@@ -20,6 +20,10 @@ DroidX13 is not a separate virtualization engine. It installs and controls the o
 - Configure Android window, transition and animator-duration scales, or disable all system animations.
 - Select automatic, host GPU or SwiftShader software rendering for the next emulator launch.
 - Lists connected ADB devices and targets the selected device for commands, APK installation and shutdown.
+- Waits for Android boot completion instead of assuming the device is ready after a fixed delay.
+- Includes device diagnostics (build, API level, display, memory, storage and battery), PNG screenshots, Android reboot and journal export.
+- Bounds the on-screen log history to prevent unbounded memory growth during long sessions.
+- Verifies that an available Java runtime is version 17 or newer before passing it to the Android SDK Manager.
 - Publishes a self-contained Windows x64 application through GitHub Actions.
 
 ## Requirements
