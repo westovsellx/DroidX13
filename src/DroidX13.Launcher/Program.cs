@@ -140,6 +140,10 @@ internal sealed class MainForm : Form
         ButtonTo(bar, "Stop selected", StopEmulator);
         ButtonTo(bar, "Install APK", InstallApk);
         ButtonTo(bar, "ADB Run", RunAdb);
+        ButtonTo(bar, "Диагностика", RunDiagnostics);
+        ButtonTo(bar, "Снимок экрана", CaptureScreenshot);
+        ButtonTo(bar, "Перезагрузить", RebootDevice);
+        ButtonTo(bar, "Сохранить журнал", SaveLog);
         bar.Controls.Add(command);
 
         var tabs = new TabControl { Dock = DockStyle.Fill };
@@ -414,6 +418,10 @@ internal sealed class MainForm : Form
     {
         if (InvokeRequired) { BeginInvoke(() => Log(message)); return; }
         output.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
+        if (output.Lines.Length > 3000)
+            output.Lines = output.Lines.TakeLast(2500).ToArray();
+        output.SelectionStart = output.TextLength;
+        output.ScrollToCaret();
     }
 
     static IEnumerable<string> ParseArguments(string commandLine)
@@ -1065,7 +1073,20 @@ internal sealed class MainForm : Form
         emulator = Process.Start(start) ?? throw new InvalidOperationException("Windows could not start the Android Emulator.");
         Log($"Launching '{name}' (CPU {cores.Value}, RAM {memory.Value} MB, {resolution.Text}, GPU {selectedGpu}, device {selectedDevice.Name}).");
         Log("The FPS target field is informational; actual frame rate depends on emulator, host GPU and display.");
-        await Task.Delay(1500);
+        Log("Waiting for Android to become available over ADB...");
+        try
+        {
+            await Exec(Adb, "wait-for-device", 180000);
+            var boot = await Exec(Adb, "shell getprop sys.boot_completed", 180000);
+            if (boot.Output.Trim().EndsWith("1", StringComparison.Ordinal))
+                Log("Android boot completed. The virtual device is ready.");
+            else
+                Log("ADB connected, but Android has not confirmed boot completion yet. Refresh devices and wait a little longer.");
+        }
+        catch (TimeoutException)
+        {
+            Log("Android boot is taking longer than expected. The emulator window may still finish starting; use Refresh devices later.");
+        }
         await RefreshDevices();
     }
 
@@ -1092,6 +1113,105 @@ internal sealed class MainForm : Form
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         var result = await Exec(Adb, $"-s \"{SelectedSerial}\" install -r \"{dialog.FileName}\"", 300000);
         if (result.ExitCode != 0) throw new InvalidOperationException("APK installation failed. Check the log for ADB details.");
+    }
+
+    async Task RunDiagnostics()
+    {
+        var serial = RequireSelectedDevice();
+        Log($"========== DEVICE DIAGNOSTICS: {serial} ==========");
+        var commands = new (string Label, string[] Args)[]
+        {
+            ("Device", new[] { "shell", "getprop", "ro.product.manufacturer" }),
+            ("Model", new[] { "shell", "getprop", "ro.product.model" }),
+            ("Android", new[] { "shell", "getprop", "ro.build.version.release" }),
+            ("API level", new[] { "shell", "getprop", "ro.build.version.sdk" }),
+            ("Build fingerprint", new[] { "shell", "getprop", "ro.build.fingerprint" }),
+            ("Display size", new[] { "shell", "wm", "size" }),
+            ("Display density", new[] { "shell", "wm", "density" }),
+            ("Data storage", new[] { "shell", "df", "-h", "/data" }),
+            ("Memory", new[] { "shell", "cat", "/proc/meminfo" }),
+            ("Battery", new[] { "shell", "dumpsys", "battery" })
+        };
+        foreach (var (label, args) in commands)
+        {
+            try
+            {
+                var value = await RunAdbForSelected(args);
+                if (label == "Memory")
+                    value = string.Join(Environment.NewLine, value.Split('\n').Take(5));
+                Log($"{label}: {value}");
+            }
+            catch (Exception ex) { Log($"{label}: unavailable ({ex.Message})"); }
+        }
+        Log($"========== END DIAGNOSTICS: {serial} ==========");
+    }
+
+    async Task CaptureScreenshot()
+    {
+        var serial = RequireSelectedDevice();
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Сохранить снимок экрана Android",
+            Filter = "PNG image (*.png)|*.png",
+            FileName = $"DroidX13-{DateTime.Now:yyyyMMdd-HHmmss}.png",
+            AddExtension = true,
+            DefaultExt = "png"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        var start = new ProcessStartInfo(Adb)
+        {
+            UseShellExecute = false, RedirectStandardOutput = true,
+            RedirectStandardError = true, CreateNoWindow = true
+        };
+        foreach (var arg in new[] { "-s", serial, "exec-out", "screencap", "-p" })
+            start.ArgumentList.Add(arg);
+        using var process = new Process { StartInfo = start };
+        process.Start();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        try
+        {
+            await using var file = new FileStream(dialog.FileName, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
+            await process.StandardOutput.BaseStream.CopyToAsync(file);
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
+            await file.FlushAsync();
+        }
+        catch (TimeoutException)
+        {
+            try { process.Kill(true); } catch { }
+            try { File.Delete(dialog.FileName); } catch { }
+            throw new TimeoutException("Screenshot capture exceeded 45 seconds.");
+        }
+        if (process.ExitCode != 0 || !File.Exists(dialog.FileName) || new FileInfo(dialog.FileName).Length < 8)
+        {
+            var error = await errorTask;
+            try { File.Delete(dialog.FileName); } catch { }
+            throw new InvalidOperationException("Screenshot capture failed: " + error);
+        }
+        Log($"Screenshot saved: {dialog.FileName}");
+    }
+
+    async Task RebootDevice()
+    {
+        var serial = RequireSelectedDevice();
+        var answer = MessageBox.Show($"Перезагрузить Android-устройство {serial}?", "DroidX13", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (answer != DialogResult.Yes) return;
+        await RunAdbForSelected("reboot");
+        Log($"Reboot command sent to {serial}. Wait for Android to reconnect, then refresh devices.");
+    }
+
+    void SaveLog()
+    {
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Сохранить журнал DroidX13",
+            Filter = "Text file (*.txt)|*.txt",
+            FileName = $"DroidX13-log-{DateTime.Now:yyyyMMdd-HHmmss}.txt",
+            AddExtension = true,
+            DefaultExt = "txt"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        File.WriteAllText(dialog.FileName, output.Text);
+        Log($"Log exported: {dialog.FileName}");
     }
 
     async Task RunAdb()
