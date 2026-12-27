@@ -219,6 +219,53 @@ internal sealed class MainForm : Form
         }
     }
 
+    async Task EnsureJavaRuntime()
+    {
+        var candidates = new List<string>();
+        var javaHome = Environment.GetEnvironmentVariable("JAVA_HOME");
+        if (!string.IsNullOrWhiteSpace(javaHome)) candidates.Add(Path.Combine(javaHome, "bin", "java.exe"));
+        candidates.AddRange(new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Android", "Android Studio", "jbr", "bin", "java.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Android Studio", "jbr", "bin", "java.exe")
+        });
+        candidates.AddRange((Environment.GetEnvironmentVariable("PATH") ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(path => Path.Combine(path.Trim('"'), "java.exe")));
+        var javaExe = candidates.FirstOrDefault(File.Exists);
+
+        var runtimeRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DroidX13", "Java17");
+        if (javaExe is null && Directory.Exists(runtimeRoot))
+            javaExe = Directory.GetFiles(runtimeRoot, "java.exe", SearchOption.AllDirectories).FirstOrDefault();
+
+        if (javaExe is null)
+        {
+            Log("Java runtime not found. Downloading Eclipse Temurin 17 JRE...");
+            Directory.CreateDirectory(runtimeRoot);
+            var zipPath = Path.Combine(Path.GetTempPath(), "droidx13-temurin17.zip");
+            const string javaUrl = "https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jre/hotspot/normal/eclipse";
+            try
+            {
+                using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+                using var response = await http.GetAsync(javaUrl, HttpCompletionOption.ResponseHeadersRead);
+                response.EnsureSuccessStatusCode();
+                await using (var file = File.Create(zipPath))
+                    await response.Content.CopyToAsync(file);
+                ZipFile.ExtractToDirectory(zipPath, runtimeRoot, true);
+            }
+            finally { try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { } }
+            javaExe = Directory.GetFiles(runtimeRoot, "java.exe", SearchOption.AllDirectories).FirstOrDefault();
+        }
+
+        if (javaExe is null)
+            throw new FileNotFoundException("Could not install or locate Java 17, which Android SDK Manager requires.");
+        var javaBin = Path.GetDirectoryName(javaExe)!;
+        var resolvedHome = Directory.GetParent(javaBin)!.FullName;
+        Environment.SetEnvironmentVariable("JAVA_HOME", resolvedHome);
+        Environment.SetEnvironmentVariable("PATH", javaBin + Path.PathSeparator + (Environment.GetEnvironmentVariable("PATH") ?? ""));
+        Log($"Java runtime ready: {javaExe}");
+    }
+
     async Task EnsureCommandLineTools()
     {
         var toolsRoot = Path.Combine(sdk!, "cmdline-tools");
@@ -297,6 +344,7 @@ internal sealed class MainForm : Form
         Environment.SetEnvironmentVariable("ANDROID_HOME", sdk);
         Environment.SetEnvironmentVariable("ANDROID_SDK_ROOT", sdk, EnvironmentVariableTarget.User);
         Log("Starting Android 13 environment setup. Several gigabytes may be downloaded.");
+        await EnsureJavaRuntime();
         await EnsureCommandLineTools();
         Log("Accepting Android SDK licenses...");
         var licenses = await RunSdkManager("--licenses");
