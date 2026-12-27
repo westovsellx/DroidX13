@@ -49,7 +49,7 @@ By default, the SDK is installed to `%LOCALAPPDATA%\Android\Sdk`. If `ANDROID_SD
 3. Download the `DroidX13-win-x64` artifact.
 4. Extract the ZIP and run `DroidX13.exe`.
 
-The application is self-contained with respect to .NET. The avatar icon and JSON profile presets are included beside the EXE. Android SDK components are downloaded into the selected SDK folder, not embedded in the EXE.
+The application is self-contained with respect to .NET. The generated avatar icon and JSON profile presets are included beside the EXE. The ZIP contains the EXE plus the required icon and Profiles folder. Android SDK components are downloaded into the selected SDK folder, not embedded in the EXE.
 
 ## Build locally
 

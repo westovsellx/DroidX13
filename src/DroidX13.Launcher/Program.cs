@@ -509,7 +509,10 @@ internal sealed class MainForm : Form
             .Select(path => Path.Combine(path.Trim('"'), "java.exe")));
         var javaExe = candidates.FirstOrDefault(File.Exists);
 
-        var runtimeRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DroidX13", "Java17");
+        var legacyRuntimeRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DroidX13", "Java17");
+        if (javaExe is null && Directory.Exists(legacyRuntimeRoot))
+            javaExe = Directory.GetFiles(legacyRuntimeRoot, "java.exe", SearchOption.AllDirectories).FirstOrDefault();
+        var runtimeRoot = Path.Combine(sdk ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk"), ".droidx13-java17");
         if (javaExe is null && Directory.Exists(runtimeRoot))
             javaExe = Directory.GetFiles(runtimeRoot, "java.exe", SearchOption.AllDirectories).FirstOrDefault();
 
@@ -809,13 +812,19 @@ internal sealed class MainForm : Form
         button.Click += async (_, _) =>
         {
             button.Enabled = false;
+            if (!await operationGate.WaitAsync(0))
+            {
+                button.Enabled = true;
+                Log("Another operation is already running. Please wait until it finishes.");
+                return;
+            }
             try { await action(); }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "DroidX13", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Log($"ERROR: {ex.Message}");
             }
-            finally { button.Enabled = true; }
+            finally { operationGate.Release(); button.Enabled = true; }
         };
         parent.Controls.Add(button);
     }
@@ -1106,7 +1115,12 @@ internal sealed class MainForm : Form
         process.Start();
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
+        try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(2)); }
+        catch (TimeoutException)
+        {
+            try { process.Kill(true); } catch { }
+            throw new TimeoutException("ADB command exceeded the 2-minute safety limit.");
+        }
         var result = (await stdout) + (await stderr);
         Log(string.IsNullOrWhiteSpace(result) ? $"ADB exit code: {process.ExitCode}" : result.Trim());
         if (process.ExitCode != 0) throw new InvalidOperationException($"ADB command failed with exit code {process.ExitCode}.");
