@@ -155,12 +155,26 @@ internal sealed class MainForm : Form
     {
         if (!File.Exists(executable)) throw new FileNotFoundException("Required Android SDK tool not found.", executable);
 
-        var start = new ProcessStartInfo(executable)
+        var isBatch = executable.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) ||
+                      executable.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
+        var start = isBatch
+            ? new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe")
+            : new ProcessStartInfo(executable);
+        start.UseShellExecute = false;
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        start.CreateNoWindow = true;
+
+        if (isBatch)
         {
-            UseShellExecute = false, RedirectStandardOutput = true,
-            RedirectStandardError = true, CreateNoWindow = true
-        };
-        foreach (var argument in ParseArguments(arguments)) start.ArgumentList.Add(argument);
+            start.ArgumentList.Add("/d");
+            start.ArgumentList.Add("/c");
+            start.ArgumentList.Add($"call \"{executable}\" {arguments}");
+        }
+        else
+        {
+            foreach (var argument in ParseArguments(arguments)) start.ArgumentList.Add(argument);
+        }
 
         using var process = new Process { StartInfo = start };
         process.Start();
