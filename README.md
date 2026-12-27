@@ -1,45 +1,29 @@
 # DroidX13
 
-DroidX13 is a lightweight Windows desktop launcher and management UI for the official Android Emulator. It is not a replacement Android virtualization engine: it manages the Android SDK emulator and ADB installed on your PC.
+A Windows desktop control panel for the official Android Emulator. It manages Android SDK AVDs and ADB; it is not a standalone Android virtualization engine.
 
 ## Features
-- Windows Forms launcher targeting .NET 8.
-- Detects Android SDK from `ANDROID_SDK_ROOT`, `ANDROID_HOME`, or the standard user SDK folder.
-- Lists and starts/stops Android Virtual Devices (AVDs).
-- Installs APK files with ADB.
-- Opens an ADB shell and displays connected devices.
-- GitHub Actions workflow builds a self-contained Windows x64 publish folder.
+- Detect Android SDK from ANDROID_SDK_ROOT, ANDROID_HOME or the default Windows SDK folder.
+- List, create and delete Android Virtual Devices.
+- Start/stop emulator with CPU, RAM, resolution and requested FPS-cap settings.
+- Install APK files and run ADB commands.
+- GitHub Actions builds a self-contained Windows x64 executable artifact.
 
 ## Requirements
-- Windows 10/11 x64 with hardware virtualization enabled.
-- .NET 8 SDK to build locally.
-- Android SDK Command-line Tools, Android Emulator, Platform-Tools, and an Android system image.
-- For best performance, enable Windows Hypervisor Platform (WHPX) where supported.
+Windows 10/11 x64, Android SDK command-line tools, Android Emulator, Platform-Tools and the Android 13 (API 33) Google APIs x86_64 image. .NET 8 SDK is needed for local builds.
 
-## Install Android 13 emulator
-Open PowerShell in the repository and run:
+## Setup
+Install the Android SDK components in Android Studio SDK Manager, or run `scripts/Install-Android13.ps1` after installing command-line tools. Then set ANDROID_SDK_ROOT if the SDK is not in the default path.
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\scripts\Install-Android13.ps1
-```
-
-The script installs Android 13 (API 33), Google APIs x86_64 image, emulator and platform-tools, then creates an AVD named `DroidX13_API_33`.
-
-If the SDK is installed in a non-standard location, set `ANDROID_SDK_ROOT` before running the script.
+Create an AVD named DroidX13_API_33 in the app, or run:
+`avdmanager create avd -n DroidX13_API_33 -k "system-images;android-33;google_apis;x86_64" -d pixel_6`
 
 ## Build
-```powershell
-dotnet restore .\src\DroidX13.Launcher\DroidX13.Launcher.csproj
-dotnet publish .\src\DroidX13.Launcher\DroidX13.Launcher.csproj -c Release -r win-x64 --self-contained true
-```
+`dotnet publish src/DroidX13.Launcher/DroidX13.Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true`
 
-Output: `src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish/`.
+Download the `DroidX13-win-x64` artifact from the repository's Actions tab after a successful workflow run.
 
-The GitHub Actions workflow also builds this output on pushes to `main`. Download it from the Actions run's Artifacts section. Tag a commit as `v1.0.0` to publish a GitHub Release containing the ZIP.
+## FPS
+999 is the configurable requested cap only. Actual FPS depends on host CPU/GPU, emulator rendering, guest workload and monitor refresh rate. No software setting can guarantee 999 real frames per second.
 
-## FPS note
-The launcher does not promise 999 real FPS. Emulator frame rate is constrained by the host CPU/GPU, guest workload, display refresh rate, and emulator rendering pipeline. Avoid advertising an FPS cap as guaranteed performance.
-
-## Current scope
-This is the initial functional launcher foundation. It starts the official emulator in its own window; it does not embed the emulator display, bundle proprietary Google Play images, or bypass Android/Google licensing.
+This is an initial launcher foundation. It opens the official emulator in its own window; it does not embed the Android display or bundle proprietary Google Play system images.
