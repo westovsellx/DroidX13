@@ -36,15 +36,15 @@ jobs:
         shell: pwsh
         run: |
           $publish = "src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish"
-          Compress-Archive -Path "$publish/*" -DestinationPath "DroidX13-win-x64.zip" -Force
+          $exe = Join-Path $publish "DroidX13.exe"
+          if (!(Test-Path $exe)) { throw "Executable missing: $exe" }
+          Compress-Archive -Path $exe -DestinationPath "DroidX13-win-x64.zip" -Force
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: DroidX13-win-x64
-          path: |
-            src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish/
-            DroidX13-win-x64.zip
+          path: DroidX13-win-x64.zip
           if-no-files-found: error
           retention-days: 90
 
