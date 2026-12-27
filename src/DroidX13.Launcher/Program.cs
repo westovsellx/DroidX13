@@ -23,6 +23,13 @@ internal sealed class MainForm : Form
     readonly NumericUpDown memory = new() { Minimum = 1024, Maximum = 32768, Increment = 512, Value = 4096, Width = 80 };
     readonly NumericUpDown fps = new() { Minimum = 15, Maximum = 999, Value = 60, Width = 65 };
     readonly TextBox resolution = new() { Text = "1080x1920", Width = 95 };
+    readonly TextBox displayResolution = new() { Text = "1080x1920", Width = 110 };
+    readonly NumericUpDown displayDensity = new() { Minimum = 100, Maximum = 1000, Increment = 10, Value = 420, Width = 85 };
+    readonly ComboBox orientation = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150 };
+    readonly ComboBox gpuMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190 };
+    readonly ComboBox windowAnimation = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
+    readonly ComboBox transitionAnimation = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
+    readonly ComboBox animatorDuration = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
     readonly TextBox command = new() { Text = "shell getprop ro.build.version.release", Width = 235 };
     readonly TextBox output = new()
     {
@@ -45,9 +52,20 @@ internal sealed class MainForm : Form
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 9);
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, Padding = new Padding(12) };
+        orientation.Items.AddRange(new object[] { "Авто", "Портрет", "Альбомная" });
+        orientation.SelectedIndex = 0;
+        gpuMode.Items.AddRange(new object[] { "auto", "host", "swiftshader_indirect" });
+        gpuMode.SelectedIndex = 0;
+        var animationChoices = new object[] { "0", "0.5", "1", "1.5", "2" };
+        windowAnimation.Items.AddRange(animationChoices);
+        transitionAnimation.Items.AddRange(animationChoices);
+        animatorDuration.Items.AddRange(animationChoices);
+        windowAnimation.SelectedItem = "1";
+        transitionAnimation.SelectedItem = "1";
+        animatorDuration.SelectedItem = "1";
+
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(12) };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 155));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
 
@@ -94,7 +112,21 @@ internal sealed class MainForm : Form
         ButtonTo(bar, "ADB Run", RunAdb);
         bar.Controls.Add(command);
 
-        root.Controls.Add(output, 0, 2);
+        var tabs = new TabControl { Dock = DockStyle.Fill };
+        var managementPage = new TabPage("Управление") { BackColor = BackColor, ForeColor = ForeColor };
+        var settingsPage = new TabPage("Экран и графика") { BackColor = BackColor, ForeColor = ForeColor };
+        tabs.TabPages.Add(managementPage);
+        tabs.TabPages.Add(settingsPage);
+        root.Controls.Add(tabs, 0, 1);
+
+        var managementLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(4) };
+        managementLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 155));
+        managementLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        managementPage.Controls.Add(managementLayout);
+        managementLayout.Controls.Add(bar, 0, 0);
+        managementLayout.Controls.Add(output, 0, 1);
+
+        BuildDisplaySettingsPage(settingsPage);
         sdk = FindSdk() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk");
         sdkText.Text = sdk;
         Log($"Android SDK directory: {sdk}");
@@ -382,6 +414,204 @@ internal sealed class MainForm : Form
         Log("Setup complete. Select DroidX13_API_33 and click Start.");
     }
 
+    void BuildDisplaySettingsPage(Control page)
+    {
+        var panel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18),
+            FlowDirection = FlowDirection.TopDown, WrapContents = false,
+            BackColor = Color.FromArgb(32, 38, 50)
+        };
+        page.Controls.Add(panel);
+
+        panel.Controls.Add(new Label
+        {
+            Text = "Настройки дисплея и рендеринга Android",
+            AutoSize = true, Font = new Font("Segoe UI", 15, FontStyle.Bold),
+            ForeColor = Color.DeepSkyBlue, Margin = new Padding(4, 4, 4, 14)
+        });
+        panel.Controls.Add(new Label
+        {
+            Text = "Выбери запущенное устройство в разделе «Управление». Изменения экрана и анимаций применяются сразу через ADB.",
+            AutoSize = true, MaximumSize = new Size(850, 0), ForeColor = Color.Gainsboro,
+            Margin = new Padding(4, 0, 4, 14)
+        });
+
+        var displayGroup = new GroupBox
+        {
+            Text = "Экран", ForeColor = Color.LightSteelBlue, Width = 850, Height = 145,
+            Padding = new Padding(12), BackColor = Color.FromArgb(38, 45, 58)
+        };
+        var displayRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, AutoScroll = true };
+        displayGroup.Controls.Add(displayRow);
+        AddSettingLabel(displayRow, "Разрешение");
+        displayRow.Controls.Add(displayResolution);
+        AddSettingLabel(displayRow, "DPI");
+        displayRow.Controls.Add(displayDensity);
+        AddSettingLabel(displayRow, "Ориентация");
+        displayRow.Controls.Add(orientation);
+        AddSettingButton(displayRow, "Применить экран", ApplyDisplaySettings);
+        AddSettingButton(displayRow, "Сбросить экран", ResetDisplaySettings);
+        AddSettingButton(displayRow, "Прочитать", ReadDisplaySettings);
+        panel.Controls.Add(displayGroup);
+
+        var graphicsGroup = new GroupBox
+        {
+            Text = "Графика эмулятора", ForeColor = Color.LightSteelBlue, Width = 850, Height = 115,
+            Padding = new Padding(12), BackColor = Color.FromArgb(38, 45, 58)
+        };
+        var graphicsRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true };
+        graphicsGroup.Controls.Add(graphicsRow);
+        AddSettingLabel(graphicsRow, "GPU renderer");
+        graphicsRow.Controls.Add(gpuMode);
+        graphicsRow.Controls.Add(new Label
+        {
+            Text = "auto — выбор автоматически; host — GPU компьютера; swiftshader_indirect — программный рендеринг. Режим вступит в силу после перезапуска AVD.",
+            AutoSize = true, MaximumSize = new Size(780, 0), ForeColor = Color.Gainsboro,
+            Margin = new Padding(8, 8, 4, 4)
+        });
+        panel.Controls.Add(graphicsGroup);
+
+        var animationGroup = new GroupBox
+        {
+            Text = "Анимация Android", ForeColor = Color.LightSteelBlue, Width = 850, Height = 145,
+            Padding = new Padding(12), BackColor = Color.FromArgb(38, 45, 58)
+        };
+        var animationRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true };
+        animationGroup.Controls.Add(animationRow);
+        AddSettingLabel(animationRow, "Оконная");
+        animationRow.Controls.Add(windowAnimation);
+        AddSettingLabel(animationRow, "Переходы");
+        animationRow.Controls.Add(transitionAnimation);
+        AddSettingLabel(animationRow, "Длительность");
+        animationRow.Controls.Add(animatorDuration);
+        AddSettingButton(animationRow, "Применить анимации", ApplyAnimationSettings);
+        AddSettingButton(animationRow, "Отключить всё", DisableAnimations);
+        panel.Controls.Add(animationGroup);
+    }
+
+    static void AddSettingLabel(Control parent, string text) =>
+        parent.Controls.Add(new Label
+        {
+            Text = text, AutoSize = true, ForeColor = Color.LightSteelBlue,
+            Margin = new Padding(8, 9, 3, 0)
+        });
+
+    void AddSettingButton(Control parent, string text, Func<Task> action)
+    {
+        var button = new Button
+        {
+            Text = text, AutoSize = true, Height = 30,
+            BackColor = Color.FromArgb(0, 105, 150), ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat, Margin = new Padding(5, 3, 5, 3)
+        };
+        button.Click += async (_, _) =>
+        {
+            button.Enabled = false;
+            try { await action(); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "DroidX13", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Log($"ERROR: {ex.Message}");
+            }
+            finally { button.Enabled = true; }
+        };
+        parent.Controls.Add(button);
+    }
+
+    string RequireSelectedDevice()
+    {
+        if (sdk is null || !File.Exists(Adb))
+            throw new InvalidOperationException("ADB is not installed. Run Install / Repair Android 13 first.");
+        var serial = SelectedSerial;
+        if (string.IsNullOrWhiteSpace(serial))
+            throw new InvalidOperationException("Start the emulator and select its device in the «Управление» tab.");
+        return serial;
+    }
+
+    async Task<string> RunAdbForSelected(params string[] arguments)
+    {
+        var serial = RequireSelectedDevice();
+        var start = new ProcessStartInfo(Adb)
+        {
+            UseShellExecute = false, RedirectStandardOutput = true,
+            RedirectStandardError = true, CreateNoWindow = true
+        };
+        start.ArgumentList.Add("-s");
+        start.ArgumentList.Add(serial);
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        using var process = new Process { StartInfo = start };
+        process.Start();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var result = (await stdout) + (await stderr);
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException($"ADB command failed ({process.ExitCode}): {result.Trim()}");
+        return result.Trim();
+    }
+
+    async Task ApplyDisplaySettings()
+    {
+        if (!Regex.IsMatch(displayResolution.Text.Trim(), @"^\\d{3,5}x\\d{3,5}$"))
+            throw new InvalidOperationException("Разрешение должно быть в формате 1080x1920.");
+        await RunAdbForSelected("shell", "wm", "size", displayResolution.Text.Trim());
+        await RunAdbForSelected("shell", "wm", "density", ((int)displayDensity.Value).ToString());
+        var mode = orientation.SelectedIndex;
+        if (mode == 0)
+            await RunAdbForSelected("shell", "settings", "put", "system", "accelerometer_rotation", "1");
+        else
+        {
+            await RunAdbForSelected("shell", "settings", "put", "system", "accelerometer_rotation", "0");
+            await RunAdbForSelected("shell", "settings", "put", "system", "user_rotation", mode == 1 ? "0" : "1");
+        }
+        Log($"Display applied: {displayResolution.Text}, {displayDensity.Value} DPI, {orientation.SelectedItem}.");
+    }
+
+    async Task ResetDisplaySettings()
+    {
+        await RunAdbForSelected("shell", "wm", "size", "reset");
+        await RunAdbForSelected("shell", "wm", "density", "reset");
+        await RunAdbForSelected("shell", "settings", "put", "system", "accelerometer_rotation", "1");
+        await ReadDisplaySettings();
+        Log("Display size and density restored to Android defaults.");
+    }
+
+    async Task ReadDisplaySettings()
+    {
+        var size = await RunAdbForSelected("shell", "wm", "size");
+        var density = await RunAdbForSelected("shell", "wm", "density");
+        var sizeMatch = Regex.Matches(size, @"\\d{3,5}x\\d{3,5}").Cast<Match>().LastOrDefault();
+        var densityMatch = Regex.Matches(density, @"\\d{2,4}").Cast<Match>().LastOrDefault();
+        if (sizeMatch is not null) displayResolution.Text = sizeMatch.Value;
+        if (densityMatch is not null && int.TryParse(densityMatch.Value, out var dpi))
+            displayDensity.Value = Math.Clamp(dpi, (int)displayDensity.Minimum, (int)displayDensity.Maximum);
+        Log($"Current display: {size}; {density}.");
+    }
+
+    async Task ApplyAnimationSettings()
+    {
+        var values = new[]
+        {
+            ("window_animation_scale", windowAnimation.SelectedItem?.ToString() ?? "1"),
+            ("transition_animation_scale", transitionAnimation.SelectedItem?.ToString() ?? "1"),
+            ("animator_duration_scale", animatorDuration.SelectedItem?.ToString() ?? "1")
+        };
+        foreach (var (key, value) in values)
+            await RunAdbForSelected("shell", "settings", "put", "global", key, value);
+        Log($"Animation scales applied: window {values[0].Item2}x, transition {values[1].Item2}x, animator {values[2].Item2}x.");
+    }
+
+    async Task DisableAnimations()
+    {
+        foreach (var key in new[] { "window_animation_scale", "transition_animation_scale", "animator_duration_scale" })
+            await RunAdbForSelected("shell", "settings", "put", "global", key, "0");
+        windowAnimation.SelectedItem = "0";
+        transitionAnimation.SelectedItem = "0";
+        animatorDuration.SelectedItem = "0";
+        Log("All Android system animations disabled.");
+    }
+
     async Task RefreshAvds()
     {
         sdk ??= FindSdk();
@@ -444,11 +674,12 @@ internal sealed class MainForm : Form
             UseShellExecute = false, CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(Emu)!
         };
-        foreach (var arg in new[] { "-avd", name, "-no-boot-anim", "-gpu", "auto", "-cores", ((int)cores.Value).ToString(), "-memory", ((int)memory.Value).ToString(), "-skin", resolution.Text })
+        var selectedGpu = gpuMode.SelectedItem?.ToString() ?? "auto";
+        foreach (var arg in new[] { "-avd", name, "-no-boot-anim", "-gpu", selectedGpu, "-cores", ((int)cores.Value).ToString(), "-memory", ((int)memory.Value).ToString(), "-skin", resolution.Text })
             start.ArgumentList.Add(arg);
 
         emulator = Process.Start(start) ?? throw new InvalidOperationException("Windows could not start the Android Emulator.");
-        Log($"Launching '{name}' (CPU {cores.Value}, RAM {memory.Value} MB, {resolution.Text}).");
+        Log($"Launching '{name}' (CPU {cores.Value}, RAM {memory.Value} MB, {resolution.Text}, GPU {selectedGpu}).");
         Log("The FPS target field is informational; actual frame rate depends on emulator, host GPU and display.");
         await Task.Delay(1500);
         await RefreshDevices();

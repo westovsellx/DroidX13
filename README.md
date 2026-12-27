@@ -12,7 +12,7 @@ DroidX13 is not a separate virtualization engine. It installs and controls the o
 - Creates the `DroidX13_API_33` virtual device automatically while preserving an existing device and its data.
 - Detects SDK folders from `ANDROID_SDK_ROOT`, `ANDROID_HOME` and the standard Windows user SDK location.
 - Lists, creates and deletes Android Virtual Devices.
-- Launches an AVD with configurable virtual CPU count, RAM and display resolution.
+- Launches an AVD with configurable virtual CPU count, RAM, display resolution and GPU renderer.\n- Dedicated **Экран и графика** tab: apply/reset Android display resolution, DPI and orientation over ADB.\n- Configure Android window, transition and animator-duration scales, or disable all system animations.\n- Select automatic, host GPU or SwiftShader software rendering for the next emulator launch.
 - Lists connected ADB devices and targets the selected device for commands, APK installation and shutdown.
 - Publishes a self-contained Windows x64 application through GitHub Actions.
 
@@ -53,7 +53,7 @@ dotnet publish src/DroidX13.Launcher/DroidX13.Launcher.csproj -c Release -r win-
 
 ## Notes and limitations
 
-- The FPS target control is informational only. The Android Emulator does not provide a portable command-line FPS-cap switch; actual frame rate depends on host hardware, guest workload, rendering and display refresh rate.
+- GPU renderer changes take effect after restarting the emulator. Display and animation settings are applied to the selected running ADB device.\n- The FPS target control is informational only. The Android Emulator does not provide a portable command-line FPS-cap switch; actual frame rate depends on host hardware, guest workload, rendering and display refresh rate.
 - The Android display opens in the official Emulator window; it is not embedded inside the DroidX13 control panel.
 - The default image is Google APIs (not Google Play). Google Play system images and proprietary Google services are not redistributed by this project.
 - SDK downloads can take a while and require several gigabytes of free disk space.
