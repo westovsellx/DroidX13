@@ -221,9 +221,12 @@ internal sealed class MainForm : Form
 
     async Task EnsureCommandLineTools()
     {
-        var latest = Path.Combine(sdk!, "cmdline-tools", "latest");
-        if (File.Exists(Path.Combine(latest, "bin", "sdkmanager.bat"))) return;
+        var toolsRoot = Path.Combine(sdk!, "cmdline-tools");
+        if (Directory.Exists(toolsRoot) &&
+            Directory.GetDirectories(toolsRoot).Any(path => File.Exists(Path.Combine(path, "bin", "sdkmanager.bat"))))
+            return;
 
+        var latest = Path.Combine(toolsRoot, "latest");
         Log("Android SDK Command-line Tools not found. Downloading official Google tools...");
         Directory.CreateDirectory(sdk!);
         var zipPath = Path.Combine(Path.GetTempPath(), "droidx13-commandlinetools.zip");
@@ -307,9 +310,17 @@ internal sealed class MainForm : Form
         if (missing.Length > 0)
             throw new InvalidOperationException("SDK installation completed but required files are missing: " + string.Join(", ", missing));
         Log("Android SDK components installed successfully.");
-        var avdResult = await Exec(AvdManager, "create avd -n DroidX13_API_33 -k \"system-images;android-33;google_apis;x86_64\" -d pixel_6 --force");
-        if (avdResult.ExitCode != 0)
-            throw new InvalidOperationException("SDK is ready, but AVD creation failed. Use Create API 33 after checking the log.");
+        var existingAvds = await Exec(Emu, "-list-avds");
+        var alreadyExists = existingAvds.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Any(line => line.Trim().Equals("DroidX13_API_33", StringComparison.OrdinalIgnoreCase));
+        if (alreadyExists)
+            Log("AVD DroidX13_API_33 already exists; keeping its data.");
+        else
+        {
+            var avdResult = await Exec(AvdManager, "create avd -n DroidX13_API_33 -k \"system-images;android-33;google_apis;x86_64\" -d pixel_6");
+            if (avdResult.ExitCode != 0)
+                throw new InvalidOperationException("SDK is ready, but AVD creation failed. Use Create API 33 after checking the log.");
+        }
         await RefreshAvds();
         await RefreshDevices();
         Log("Setup complete. Select DroidX13_API_33 and click Start.");
@@ -318,7 +329,7 @@ internal sealed class MainForm : Form
     async Task RefreshAvds()
     {
         sdk ??= FindSdk();
-        if (sdk is null) { Log("Android SDK not found."); return; }
+        if (sdk is null || !File.Exists(Emu)) { Log("Android Emulator is not installed yet. Click Install / Repair Android 13."); return; }
         var previous = avds.SelectedItem?.ToString();
         var result = await Exec(Emu, "-list-avds");
         avds.Items.Clear();
@@ -332,7 +343,7 @@ internal sealed class MainForm : Form
 
     async Task RefreshDevices()
     {
-        if (sdk is null) { Log("SDK not detected."); return; }
+        if (sdk is null || !File.Exists(Adb)) { Log("ADB is not installed yet. Click Install / Repair Android 13."); return; }
         var result = await Exec(Adb, "devices");
         var previous = SelectedSerial;
         devices.Items.Clear();
