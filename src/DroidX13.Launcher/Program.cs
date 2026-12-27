@@ -1236,7 +1236,7 @@ internal sealed class MainForm : Form
         Log($"Reboot command sent to {serial}. Wait for Android to reconnect, then refresh devices.");
     }
 
-    void SaveLog()
+    Task SaveLog()
     {
         using var dialog = new SaveFileDialog
         {
@@ -1246,9 +1246,10 @@ internal sealed class MainForm : Form
             AddExtension = true,
             DefaultExt = "txt"
         };
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        if (dialog.ShowDialog(this) != DialogResult.OK) return Task.CompletedTask;
         File.WriteAllText(dialog.FileName, output.Text);
         Log($"Log exported: {dialog.FileName}");
+        return Task.CompletedTask;
     }
 
     async Task RunAdb()
