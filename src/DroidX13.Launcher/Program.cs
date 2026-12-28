@@ -163,120 +163,131 @@ internal sealed class MainForm : Form
         transitionAnimation.SelectedItem = "1";
         animatorDuration.SelectedItem = "1";
 
-        // Xeno-inspired shell: graphite canvas, rose accent, compact top bar and left navigation.
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, Padding = new Padding(0), BackColor = Color.FromArgb(13, 13, 18) };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
+        // Modern Xeno-style desktop shell: dedicated pages, card-based layouts and compact navigation.
+        AutoScaleMode = AutoScaleMode.Dpi;
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = Color.FromArgb(13, 13, 18), Margin = Padding.Empty, Padding = Padding.Empty };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
 
-        var header = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(17, 17, 23), Padding = new Padding(16, 5, 18, 5) };
-        var logo = new PictureBox { Size = new Size(44, 44), Location = new Point(15, 10), SizeMode = PictureBoxSizeMode.Zoom };
+        var header = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(17, 17, 23), Padding = new Padding(18, 7, 22, 7) };
+        var logo = new PictureBox { Size = new Size(38, 38), Location = new Point(18, 12), SizeMode = PictureBoxSizeMode.Zoom };
         if (Icon is not null) logo.Image = Icon.ToBitmap();
         header.Controls.Add(logo);
-        header.Controls.Add(new Label
-        {
-            Text = "DroidX13", Location = new Point(68, 8), AutoSize = true,
-            ForeColor = Color.FromArgb(244, 151, 185), Font = new Font("Segoe UI", 19, FontStyle.Bold)
-        });
-        header.Controls.Add(new Label
-        {
-            Text = "ANDROID EMULATOR STUDIO", Location = new Point(71, 39), AutoSize = true,
-            ForeColor = Color.FromArgb(151, 145, 158), Font = new Font("Segoe UI", 8, FontStyle.Bold)
-        });
-        var headerStatus = new Label
-        {
-            Text = "●  ГОТОВ К РАБОТЕ", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right,
-            ForeColor = Color.FromArgb(122, 214, 177), Font = new Font("Segoe UI", 9, FontStyle.Bold),
-            Location = new Point(Math.Max(300, ClientSize.Width - 210), 24)
-        };
+        header.Controls.Add(new Label { Text = "DroidX13", Location = new Point(68, 7), AutoSize = true, ForeColor = Color.FromArgb(244, 151, 185), Font = new Font("Segoe UI", 18, FontStyle.Bold) });
+        header.Controls.Add(new Label { Text = "ANDROID EMULATOR STUDIO", Location = new Point(70, 37), AutoSize = true, ForeColor = Color.FromArgb(151, 145, 158), Font = new Font("Segoe UI", 7.5f, FontStyle.Bold) });
+        var headerStatus = new Label { Text = "●  ГОТОВ К РАБОТЕ", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right, ForeColor = Color.FromArgb(122, 214, 177), Font = new Font("Segoe UI", 9, FontStyle.Bold), Location = new Point(Math.Max(300, ClientSize.Width - 210), 23) };
         header.Controls.Add(headerStatus);
+        header.Resize += (_, _) => headerStatus.Location = new Point(Math.Max(300, header.ClientSize.Width - headerStatus.Width - 24), 23);
         root.Controls.Add(header, 0, 0);
 
-        var bar = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill, AutoScroll = true,
-            BackColor = Color.FromArgb(28, 27, 36), Padding = new Padding(5)
-        };
-        root.Controls.Add(bar, 0, 1);
-
-        LabelTo(bar, "SDK");
-        var sdkText = new Label { AutoSize = true, Text = "Detecting…", Margin = new Padding(2, 8, 8, 0) };
-        bar.Controls.Add(sdkText);
-        ButtonTo(bar, "Install / Repair Android 13", SetupAndroid);
-        ButtonTo(bar, "Refresh AVDs", RefreshAvds);
-        LabelTo(bar, "AVD");
-        bar.Controls.Add(avds);
-        ButtonTo(bar, "Create API 33", CreateAvd);
-        ButtonTo(bar, "Delete AVD", DeleteAvd);
-        ButtonTo(bar, "Backup AVD", BackupAvd);
-        ButtonTo(bar, "Restore AVD", RestoreAvd);
-
-        LabelTo(bar, "Device");
-        bar.Controls.Add(devices);
-        ButtonTo(bar, "Refresh devices", RefreshDevices);
-
-        LabelTo(bar, "CPU");
-        bar.Controls.Add(cores);
-        LabelTo(bar, "RAM MB");
-        bar.Controls.Add(memory);
-        LabelTo(bar, "FPS target*");
-        bar.Controls.Add(fps);
-        LabelTo(bar, "Resolution");
-        bar.Controls.Add(resolution);
-
-        ButtonTo(bar, "Gaming setup", ApplyGamingProfile);
-        ButtonTo(bar, "Start", StartEmulator);
-        ButtonTo(bar, "Stop selected", StopEmulator);
-        ButtonTo(bar, "Install APK", InstallApk);
-        ButtonTo(bar, "ADB Run", RunAdb);
-        ButtonTo(bar, "Диагностика", RunDiagnostics);
-        ButtonTo(bar, "Снимок экрана", CaptureScreenshot);
-        ButtonTo(bar, "Перезагрузить", RebootDevice);
-        ButtonTo(bar, "Сохранить журнал", SaveLog);
-        bar.Controls.Add(command);
-
-        var workspace = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(13, 13, 18), Padding = new Padding(0) };
+        var workspace = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(13, 13, 18) };
         root.Controls.Add(workspace, 0, 1);
-        var sidebar = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Left, Width = 88, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true, Padding = new Padding(14, 14, 12, 12),
-            BackColor = Color.FromArgb(17, 17, 23)
-        };
+        var sidebar = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 82, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(12, 14, 10, 12), BackColor = Color.FromArgb(17, 17, 23) };
         workspace.Controls.Add(sidebar);
 
         var tabs = new TabControl { Dock = DockStyle.Fill, Appearance = TabAppearance.FlatButtons, SizeMode = TabSizeMode.Fixed, ItemSize = new Size(1, 1), Padding = new Point(0, 0) };
-        var managementPage = new TabPage("Управление") { BackColor = Color.FromArgb(13, 13, 18), ForeColor = Color.White };
-        var settingsPage = new TabPage("Экран и графика") { BackColor = Color.FromArgb(13, 13, 18), ForeColor = Color.White };
-        var installPage = new TabPage("Установка") { BackColor = Color.FromArgb(13, 13, 18), ForeColor = Color.White };
-        tabs.TabPages.Add(managementPage);
-        tabs.TabPages.Add(settingsPage);
-        tabs.TabPages.Add(installPage);
+        var homePage = new TabPage("Библиотека") { BackColor = Color.FromArgb(13, 13, 18), Padding = new Padding(0) };
+        var performancePage = new TabPage("Производительность") { BackColor = Color.FromArgb(13, 13, 18), Padding = new Padding(0) };
+        var graphicsPage = new TabPage("Графика") { BackColor = Color.FromArgb(13, 13, 18), Padding = new Padding(0) };
+        var devicePage = new TabPage("Устройство") { BackColor = Color.FromArgb(13, 13, 18), Padding = new Padding(0) };
+        var profilesPage = new TabPage("Профили") { BackColor = Color.FromArgb(13, 13, 18), Padding = new Padding(0) };
+        var toolsPage = new TabPage("Управление") { BackColor = Color.FromArgb(13, 13, 18), Padding = new Padding(0) };
+        var installPage = new TabPage("Установка") { BackColor = Color.FromArgb(13, 13, 18), Padding = new Padding(0) };
+        tabs.TabPages.AddRange(new[] { homePage, performancePage, graphicsPage, devicePage, profilesPage, toolsPage, installPage });
         workspace.Controls.Add(tabs);
         tabs.BringToFront();
 
-        AddNavigationButton(sidebar, "▦", () => tabs.SelectedTab = managementPage, true);
-        AddNavigationButton(sidebar, "▣", () => tabs.SelectedTab = managementPage);
-        AddNavigationButton(sidebar, "◴", () => tabs.SelectedTab = managementPage);
-        AddNavigationButton(sidebar, "▱", () => tabs.SelectedTab = settingsPage);
-        AddNavigationButton(sidebar, "▯", () => tabs.SelectedTab = settingsPage);
-        AddNavigationButton(sidebar, "⌘", () => tabs.SelectedTab = managementPage);
-        AddNavigationButton(sidebar, "☷", () => tabs.SelectedTab = managementPage);
-        AddNavigationButton(sidebar, "♙", () => tabs.SelectedTab = settingsPage);
-        AddNavigationButton(sidebar, "▤", () => tabs.SelectedTab = installPage);
-        sidebar.Controls.Add(new Panel { Height = 18, Width = 58 });
-        sidebar.Controls.Add(new Label { Text = "DX13", AutoSize = true, ForeColor = Color.FromArgb(112, 106, 120), Font = new Font("Segoe UI", 8, FontStyle.Bold), Margin = new Padding(12, 12, 4, 4) });
-        sidebar.BringToFront();
+        FlowLayoutPanel MakePage(Control page, string title, string subtitle)
+        {
+            var content = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(28, 24, 28, 30), BackColor = Color.FromArgb(13, 13, 18) };
+            page.Controls.Add(content);
+            content.Controls.Add(new Label { Text = title, AutoSize = true, ForeColor = Color.FromArgb(244, 240, 246), Font = new Font("Segoe UI", 22, FontStyle.Bold), Margin = new Padding(0, 0, 0, 4) });
+            content.Controls.Add(new Label { Text = subtitle, AutoSize = true, ForeColor = Color.FromArgb(145, 139, 153), Font = new Font("Segoe UI", 9), Margin = new Padding(2, 0, 0, 18) });
+            return content;
+        }
+        Panel MakeCard(string title, int width, params Control[] items)
+        {
+            var card = new Panel { Width = width, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.FromArgb(25, 24, 32), Padding = new Padding(18), Margin = new Padding(0, 0, 18, 18), MinimumSize = new Size(width, 90) };
+            var heading = new Label { Text = title, AutoSize = true, ForeColor = Color.FromArgb(244, 151, 185), Font = new Font("Segoe UI", 11, FontStyle.Bold), Dock = DockStyle.Top, Margin = new Padding(0, 0, 0, 12) };
+            card.Controls.Add(heading);
+            var body = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, FlowDirection = FlowDirection.LeftToRight, BackColor = Color.Transparent, Margin = new Padding(0, 10, 0, 0) };
+            foreach (var item in items) { item.Margin = new Padding(0, 7, 12, 7); body.Controls.Add(item); }
+            card.Controls.Add(body);
+            card.Height = heading.Height + body.PreferredSize.Height + 54;
+            return card;
+        }
+        Button ActionButton(string caption, Func<Task> action, bool primary = false)
+        {
+            var button = new Button { Text = caption, AutoSize = true, MinimumSize = new Size(132, 40), Height = 40, FlatStyle = FlatStyle.Flat, BackColor = primary ? Color.FromArgb(236, 151, 185) : Color.FromArgb(42, 40, 51), ForeColor = primary ? Color.FromArgb(35, 22, 30) : Color.FromArgb(232, 225, 236), Font = new Font("Segoe UI", 9, FontStyle.Bold), Cursor = Cursors.Hand, Padding = new Padding(12, 4, 12, 4) };
+            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(247, 169, 199) : Color.FromArgb(61, 48, 62);
+            button.Click += async (_, _) => await action();
+            return button;
+        }
+        Label FieldLabel(string caption) => new Label { Text = caption, AutoSize = true, ForeColor = Color.FromArgb(183, 176, 190), Font = new Font("Segoe UI", 9), Margin = new Padding(0, 10, 10, 0) };
 
-        var managementLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(4) };
-        managementLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 155));
-        managementLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        managementPage.Controls.Add(managementLayout);
-        managementLayout.Controls.Add(bar, 0, 0);
-        managementLayout.Controls.Add(output, 0, 1);
+        var home = MakePage(homePage, "Библиотека", "Запускай Android-устройства и управляй установленными приложениями.");
+        var quickLaunch = MakeCard("Быстрый запуск", 790,
+            FieldLabel("Виртуальное устройство"), avds,
+            ActionButton("▶  Запустить", StartEmulator, true),
+            ActionButton("■  Остановить", StopEmulator),
+            ActionButton("Обновить список", RefreshAvds));
+        home.Controls.Add(quickLaunch);
+        var appTools = MakeCard("Инструменты устройства", 790,
+            FieldLabel("Подключённое устройство"), devices,
+            ActionButton("Обновить устройства", RefreshDevices),
+            ActionButton("Установить APK", InstallApk, true),
+            ActionButton("Диагностика", RunDiagnostics),
+            ActionButton("Снимок экрана", CaptureScreenshot),
+            ActionButton("Перезагрузить Android", RebootDevice));
+        home.Controls.Add(appTools);
+        var homeLog = MakeCard("Состояние и журнал", 790, output, ActionButton("Сохранить журнал", SaveLog));
+        output.Width = 720; output.Height = 170;
+        home.Controls.Add(homeLog);
 
-        BuildDisplaySettingsPage(settingsPage);
+        var performance = MakePage(performancePage, "Производительность", "Настрой ресурсы виртуального устройства для стабильной игры.");
+        performance.Controls.Add(MakeCard("Процессор и память", 790,
+            FieldLabel("Ядра CPU"), cores, FieldLabel("Оперативная память, МБ"), memory,
+            ActionButton("Применить игровой профиль", ApplyGamingProfile, true)));
+        performance.Controls.Add(MakeCard("Частота кадров", 790,
+            FieldLabel("Целевой FPS (информационный)"), fps,
+            new Label { Text = "Лимит FPS зависит от настроек Android и возможностей хоста; значение здесь используется как целевой профиль.", AutoSize = true, MaximumSize = new Size(720, 0), ForeColor = Color.FromArgb(145, 139, 153) }));
+
+        BuildDisplaySettingsPage(graphicsPage);
+        var device = MakePage(devicePage, "Устройство", "Разрешение, плотность пикселей и ориентация Android.");
+        device.Controls.Add(MakeCard("Экран и DPI", 790,
+            FieldLabel("Профиль разрешения"), resolutionProfile,
+            FieldLabel("Разрешение"), displayResolution,
+            FieldLabel("Плотность DPI"), displayDensity,
+            FieldLabel("Ориентация"), orientation));
+        device.Controls.Add(MakeCard("Текущее разрешение", 790, resolution));
+
+        var profiles = MakePage(profilesPage, "Профили", "Готовые конфигурации виртуальных устройств.");
+        profiles.Controls.Add(MakeCard("Модель устройства", 790, FieldLabel("Профиль"), deviceProfile));
+        profiles.Controls.Add(MakeCard("Экранные пресеты", 790, resolutionProfile));
         BuildSetupPage(installPage);
+
+        var tools = MakePage(toolsPage, "Управление", "Создание, резервное копирование и диагностика Android Virtual Device.");
+        tools.Controls.Add(MakeCard("Менеджер AVD", 790,
+            ActionButton("Создать API 33", CreateAvd, true),
+            ActionButton("Удалить AVD", DeleteAvd),
+            ActionButton("Резервная копия", BackupAvd),
+            ActionButton("Восстановить AVD", RestoreAvd)));
+        tools.Controls.Add(MakeCard("ADB-команды", 790, FieldLabel("Команда"), command, ActionButton("Выполнить", RunAdb, true)));
+
+        AddNavigationButton(sidebar, "▦", () => tabs.SelectedTab = homePage, true);
+        AddNavigationButton(sidebar, "◈", () => tabs.SelectedTab = performancePage);
+        AddNavigationButton(sidebar, "◴", () => tabs.SelectedTab = performancePage);
+        AddNavigationButton(sidebar, "▱", () => tabs.SelectedTab = graphicsPage);
+        AddNavigationButton(sidebar, "▯", () => tabs.SelectedTab = devicePage);
+        AddNavigationButton(sidebar, "⌘", () => tabs.SelectedTab = toolsPage);
+        AddNavigationButton(sidebar, "☷", () => tabs.SelectedTab = profilesPage);
+        AddNavigationButton(sidebar, "♙", () => tabs.SelectedTab = profilesPage);
+        AddNavigationButton(sidebar, "▤", () => tabs.SelectedTab = installPage);
+        sidebar.Controls.Add(new Panel { Height = 10, Width = 56 });
+        sidebar.Controls.Add(new Label { Text = "DX13", AutoSize = true, ForeColor = Color.FromArgb(112, 106, 120), Font = new Font("Segoe UI", 8, FontStyle.Bold), Margin = new Padding(12, 12, 4, 4) });
+
         ApplyVisualTheme(this);
         sdk = FindSdk() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk");
         sdkPathLabel.Text = sdk;
