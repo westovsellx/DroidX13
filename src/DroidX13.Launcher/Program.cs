@@ -1103,7 +1103,8 @@ internal sealed class MainForm : Form
         {
             var manifestEntry = archive.GetEntry(".droidx13-backup.json")
                 ?? throw new InvalidDataException("This ZIP is not a DroidX13 AVD backup (manifest is missing).");
-            if (archive.Entries.Count > 20000 || archive.Entries.Sum(e => e.Length) > 40L * 1024 * 1024 * 1024)
+            if (manifestEntry.Length > 64 * 1024 || archive.Entries.Count > 20000 ||
+                archive.Entries.Sum(e => e.Length) > 40L * 1024 * 1024 * 1024)
                 throw new InvalidDataException("Backup archive exceeds the safety limits.");
             using var manifestStream = manifestEntry.Open();
             manifest = await JsonDocument.ParseAsync(manifestStream);
@@ -1137,13 +1138,16 @@ internal sealed class MainForm : Form
                 !line.StartsWith("avd.ini.displayname=", StringComparison.OrdinalIgnoreCase)).ToList();
             configLines.Add("avd.ini.displayname=" + restoredName);
             File.WriteAllLines(restoredConfig, configLines);
+            var target = configLines.FirstOrDefault(line => line.StartsWith("target=", StringComparison.OrdinalIgnoreCase))
+                ?? "target=android-33";
             Directory.Move(stagingDirectory, targetDirectory);
             var pointer = Path.Combine(targetRoot, restoredName + ".ini");
             File.WriteAllLines(pointer, new[]
             {
                 "avd.ini.encoding=UTF-8",
                 "path=" + targetDirectory,
-                "path.rel=avd\\" + restoredName + ".avd"
+                "path.rel=avd\\" + restoredName + ".avd",
+                target
             });
             Log($"AVD restored as '{restoredName}'. Original backup was not modified.");
             await RefreshAvds();

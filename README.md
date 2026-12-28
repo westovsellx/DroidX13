@@ -38,6 +38,10 @@ DroidX13 is not a separate virtualization engine. It installs and controls the o
 
 The app can bootstrap a Java 17 runtime, SDK command-line tools, Android Emulator, ADB and Android 13 system image. Android SDK downloads are provided by Google and are not bundled in the DroidX13 executable.
 
+## AVD backups
+
+Use **Backup AVD** in the management toolbar to export a stopped virtual device, including its virtual disk and settings, to a `.droidx13.zip` archive. Use **Restore AVD** to import that archive as a new device with a `_restored` suffix; the original device and backup file are not overwritten. Backups can be large, so save them to a drive with enough free space. Restore accepts versioned backups created by DroidX13.
+
 ## First launch
 
 1. Download and extract `DroidX13-win-x64.zip`, then run `DroidX13.exe`.
