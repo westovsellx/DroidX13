@@ -72,7 +72,7 @@ internal static class Program
             {
                 File.AppendAllText(LogPath,
                     $"[{DateTimeOffset.Now:O}] {message}{Environment.NewLine}" +
-                    (exception is null ? "" : exception + Environment.NewLine + Environment.NewLine));
+                    (exception is null ? "" : exception.ToString() + Environment.NewLine + Environment.NewLine));
             }
         }
         catch { }
@@ -152,9 +152,9 @@ internal sealed class MainForm : Form
         LoadConfigurationData();
 
         orientation.Items.AddRange(new object[] { "Авто", "Портрет", "Альбомная" });
-        orientation.SelectedIndex = 0;
+        SelectFirstIfAvailable(orientation);
         gpuMode.Items.AddRange(new object[] { "auto", "host", "swiftshader_indirect" });
-        gpuMode.SelectedIndex = 0;
+        SelectFirstIfAvailable(gpuMode);
         var animationChoices = new object[] { "0", "0.5", "1", "1.5", "2" };
         windowAnimation.Items.AddRange(animationChoices);
         transitionAnimation.Items.AddRange(animationChoices);
@@ -247,8 +247,8 @@ internal sealed class MainForm : Form
         BuildSetupPage(installPage);
         sdk = FindSdk() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk");
         sdkPathLabel.Text = sdk;
-        resolutionProfile.SelectedIndex = displayPresets.Count > 0 ? 0 : -1;
-        deviceProfile.SelectedIndex = devicePresets.Count > 0 ? 0 : -1;
+        SelectFirstIfAvailable(resolutionProfile);
+        SelectFirstIfAvailable(deviceProfile);
         if (resolutionProfile.SelectedItem is DisplayPreset initialPreset)
         {
             resolution.Text = $"{initialPreset.Width}x{initialPreset.Height}";
@@ -259,6 +259,15 @@ internal sealed class MainForm : Form
         Log("Use Install / Repair Android 13 to install or repair ADB, Emulator, API 33 and the Google APIs x86_64 image.");
         Log("* FPS target is informational: the Android Emulator does not expose a portable FPS-cap command-line switch.");
         Shown += async (_, _) => { await RefreshAvds(); await RefreshDevices(); };
+    }
+
+    static void SelectFirstIfAvailable(ComboBox combo)
+    {
+        // Data-bound ComboBoxes may not have populated their items yet.
+        if (combo.Items.Count > 0)
+            combo.SelectedIndex = 0;
+        else
+            combo.SelectedIndex = -1;
     }
 
     void LoadConfigurationData()
