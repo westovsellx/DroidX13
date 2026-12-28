@@ -1284,14 +1284,14 @@ internal sealed class MainForm : Form
     }
 
     static string? ParseAvdName(string output) =>
-        output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)
+        output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.Trim())
             .FirstOrDefault(line => line.Length > 0 && !line.Equals("OK", StringComparison.OrdinalIgnoreCase));
 
     async Task StartEmulator()
     {
         if (sdk is null || avds.SelectedItem is not string name) throw new InvalidOperationException("Select an AVD first.");
-        if (!Regex.IsMatch(resolution.Text, @"^\\d{3,5}x\\d{3,5}$")) throw new InvalidOperationException("Resolution must look like 1080x1920.");
+        if (!Regex.IsMatch(resolution.Text, @"^\d{3,5}x\d{3,5}$")) throw new InvalidOperationException("Resolution must look like 1080x1920.");
         if (emulator is { HasExited: false }) { Log("The emulator process launched by this app is already running."); return; }
 
         var start = new ProcessStartInfo(Emu)
@@ -1318,7 +1318,7 @@ internal sealed class MainForm : Form
         ApplyAvdPerformanceConfiguration(name);
         var existingEmulatorSerials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var existingDevices = await Exec(Adb, "devices", 15000);
-        foreach (var line in existingDevices.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries).Skip(1))
+        foreach (var line in existingDevices.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Skip(1))
         {
             var serial = line.Trim().Split(' ', 2)[0];
             if (serial.StartsWith("emulator-", StringComparison.OrdinalIgnoreCase))
@@ -1350,7 +1350,7 @@ internal sealed class MainForm : Form
             if (emulator.HasExited)
                 throw new InvalidOperationException($"Android Emulator exited during startup (code {emulator.ExitCode}). Check the emulator log and GPU/virtualization drivers.");
             var listed = await Exec(Adb, "devices", 15000);
-            var candidates = listed.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)
+            var candidates = listed.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                 .Skip(1).Select(line => line.Trim().Split(' ', 2))
                 .Where(parts => parts.Length == 2 &&
                     parts[0].StartsWith("emulator-", StringComparison.OrdinalIgnoreCase) &&
