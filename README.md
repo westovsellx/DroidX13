@@ -1,29 +1,36 @@
 # DroidX13
 
-A Windows desktop control panel for the official Android Emulator. It manages Android SDK AVDs and ADB; it is not a standalone Android virtualization engine.
+A redesigned Windows desktop launcher and control center for the **official Android Emulator**. DroidX13 manages Android SDK virtual devices and ADB; it is not a standalone virtualization engine.
 
-## Features
-- Detect Android SDK from ANDROID_SDK_ROOT, ANDROID_HOME or the default Windows SDK folder.
-- List, create and delete Android Virtual Devices.
-- Start/stop emulator with CPU, RAM, resolution and requested FPS-cap settings.
-- Install APK files and run ADB commands.
-- GitHub Actions builds a self-contained Windows x64 executable artifact.
+## What's new in 2.0
+- Rebuilt desktop UI with a modern dark theme, responsive dashboard, navigation and activity console.
+- Quick launch controls for AVD, CPU cores, RAM, display resolution and requested FPS cap.
+- Android SDK discovery through ANDROID_SDK_ROOT, ANDROID_HOME and the standard Windows SDK location.
+- Create Android 13 virtual devices, launch/stop the official emulator and install APK files.
+- Safer process invocation using structured arguments rather than shell-concatenated commands.
+- Self-contained Windows x64 publishing through GitHub Actions.
 
 ## Requirements
-Windows 10/11 x64, Android SDK command-line tools, Android Emulator, Platform-Tools and the Android 13 (API 33) Google APIs x86_64 image. .NET 8 SDK is needed for local builds.
+Windows 10/11 x64, .NET 8 SDK for local builds, Android SDK command-line tools, Android Emulator, Platform-Tools and the Android 13 (API 33) Google APIs x86_64 system image.
 
 ## Setup
-Install the Android SDK components in Android Studio SDK Manager, or run `scripts/Install-Android13.ps1` after installing command-line tools. Then set ANDROID_SDK_ROOT if the SDK is not in the default path.
+Install the SDK components using Android Studio SDK Manager. Install:
+- Android SDK Platform-Tools
+- Android Emulator
+- Android SDK Command-line Tools (latest)
+- Android 13 / API 33 Google APIs x86_64 system image
 
-Create an AVD named DroidX13_API_33 in the app, or run:
-`avdmanager create avd -n DroidX13_API_33 -k "system-images;android-33;google_apis;x86_64" -d pixel_6`
+Set ANDROID_SDK_ROOT if the SDK is not in the default Windows location. Launch DroidX13, create an Android 13 profile, select it and press **Start emulator**.
 
 ## Build
-`dotnet publish src/DroidX13.Launcher/DroidX13.Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true`
+```powershell
+dotnet publish src/DroidX13.Launcher/DroidX13.Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+```
 
-Download the `DroidX13-win-x64` artifact from the repository's Actions tab after a successful workflow run.
+GitHub Actions builds a self-contained Windows x64 executable on every push and pull request. Download the `DroidX13-win-x64` artifact from the Actions run.
 
-## FPS
-999 is the configurable requested cap only. Actual FPS depends on host CPU/GPU, emulator rendering, guest workload and monitor refresh rate. No software setting can guarantee 999 real frames per second.
+## Performance notes
+The FPS setting is a requested emulator cap, not a guarantee of actual rendered frames per second. Real performance depends on the host CPU/GPU, guest workload, emulator renderer and monitor refresh rate. CPU/RAM options are passed to the emulator at launch.
 
-This is an initial launcher foundation. It opens the official emulator in its own window; it does not embed the Android display or bundle proprietary Google Play system images.
+## Scope
+DroidX13 launches the official emulator in its own window. It does not embed the Android display or redistribute proprietary Google Play system images.
