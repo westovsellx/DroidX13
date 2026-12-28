@@ -122,6 +122,8 @@ internal sealed class MainForm : Form
         bar.Controls.Add(avds);
         ButtonTo(bar, "Create API 33", CreateAvd);
         ButtonTo(bar, "Delete AVD", DeleteAvd);
+        ButtonTo(bar, "Backup AVD", BackupAvd);
+        ButtonTo(bar, "Restore AVD", RestoreAvd);
 
         LabelTo(bar, "Device");
         bar.Controls.Add(devices);
@@ -1028,6 +1030,106 @@ internal sealed class MainForm : Form
         var result = await Exec(AvdManager, $"delete avd -n \"{name}\"");
         if (result.ExitCode != 0) throw new InvalidOperationException("AVD deletion failed.");
         await RefreshAvds();
+    }
+
+    string FindAvdDirectory(string avdName)
+    {
+        var configPath = FindAvdConfigPath(avdName);
+        return Path.GetDirectoryName(configPath) ?? throw new InvalidOperationException("Could not locate AVD directory.");
+    }
+
+    string AvdRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".android", "avd");
+
+    async Task BackupAvd()
+    {
+        if (avds.SelectedItem is not string name)
+            throw new InvalidOperationException("Select an AVD to back up.");
+        var source = FindAvdDirectory(name);
+        if (!Directory.Exists(source) || !File.Exists(Path.Combine(source, "config.ini")))
+            throw new DirectoryNotFoundException($"AVD data directory was not found: {source}");
+        var running = await Exec(Emu, "-list-avds");
+        if (emulator is { HasExited: false })
+            throw new InvalidOperationException("Stop the emulator launched by DroidX13 before backing up its AVD. Also close any other emulator window using this AVD.");
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Экспортировать резервную копию AVD",
+            Filter = "DroidX13 AVD backup (*.droidx13.zip)|*.droidx13.zip|ZIP archive (*.zip)|*.zip",
+            FileName = $"{name}-{DateTime.Now:yyyyMMdd-HHmm}.droidx13.zip",
+            AddExtension = true,
+            DefaultExt = "zip"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        if (File.Exists(dialog.FileName)) File.Delete(dialog.FileName);
+        ZipFile.CreateFromDirectory(source, dialog.FileName, CompressionLevel.Optimal, false);
+        using (var archive = ZipFile.Open(dialog.FileName, ZipArchiveMode.Update))
+        {
+            var entry = archive.CreateEntry(".droidx13-backup.json", CompressionLevel.Optimal);
+            await using var stream = entry.Open();
+            await JsonSerializer.SerializeAsync(stream, new { format = "DroidX13.AvdBackup", version = 1, avdName = name, exportedUtc = DateTime.UtcNow });
+        }
+        Log($"AVD backup created: {dialog.FileName} ({new FileInfo(dialog.FileName).Length / 1024d / 1024d:F1} MB).");
+        MessageBox.Show("Резервная копия AVD создана. Храни её отдельно от папки SDK.", "DroidX13", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    async Task RestoreAvd()
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Выбрать резервную копию DroidX13 AVD",
+            Filter = "DroidX13 AVD backup (*.droidx13.zip;*.zip)|*.droidx13.zip;*.zip|All files (*.*)|*.*"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        using var archive = ZipFile.OpenRead(dialog.FileName);
+        var manifestEntry = archive.GetEntry(".droidx13-backup.json")
+            ?? throw new InvalidDataException("This ZIP is not a DroidX13 AVD backup (manifest is missing).");
+        if (archive.Entries.Count > 20000 || archive.Entries.Sum(e => e.Length) > 40L * 1024 * 1024 * 1024)
+            throw new InvalidDataException("Backup archive exceeds the safety limits.");
+        using var manifestStream = manifestEntry.Open();
+        using var manifest = await JsonDocument.ParseAsync(manifestStream);
+        var root = manifest.RootElement;
+        if (!root.TryGetProperty("format", out var format) || format.GetString() != "DroidX13.AvdBackup" ||
+            !root.TryGetProperty("version", out var version) || version.GetInt32() != 1 ||
+            !root.TryGetProperty("avdName", out var originalName))
+            throw new InvalidDataException("Unsupported or damaged DroidX13 AVD backup.");
+        var safeBase = Regex.Replace(originalName.GetString() ?? "DroidX13", @"[^A-Za-z0-9_.-]", "_").Trim('.');
+        if (safeBase.Length == 0) safeBase = "DroidX13";
+        var restoredName = safeBase + "_restored";
+        var targetRoot = AvdRoot;
+        Directory.CreateDirectory(targetRoot);
+        for (var suffix = 2; File.Exists(Path.Combine(targetRoot, restoredName + ".ini")) || Directory.Exists(Path.Combine(targetRoot, restoredName + ".avd")); suffix++)
+            restoredName = safeBase + "_restored_" + suffix;
+        var targetDirectory = Path.Combine(targetRoot, restoredName + ".avd");
+        var stagingDirectory = Path.Combine(targetRoot, ".droidx13-restore-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            ZipFile.ExtractToDirectory(dialog.FileName, stagingDirectory, false);
+            var restoredConfig = Path.Combine(stagingDirectory, "config.ini");
+            if (!File.Exists(restoredConfig))
+                throw new InvalidDataException("Backup does not contain a valid AVD config.ini.");
+            var configLines = File.ReadAllLines(restoredConfig).Where(line =>
+                !line.StartsWith("avd.ini.displayname=", StringComparison.OrdinalIgnoreCase)).ToList();
+            configLines.Add("avd.ini.displayname=" + restoredName);
+            File.WriteAllLines(restoredConfig, configLines);
+            Directory.Move(stagingDirectory, targetDirectory);
+            var pointer = Path.Combine(targetRoot, restoredName + ".ini");
+            File.WriteAllLines(pointer, new[]
+            {
+                "avd.ini.encoding=UTF-8",
+                "path=" + targetDirectory,
+                "path.rel=avd\\" + restoredName + ".avd"
+            });
+            Log($"AVD restored as '{restoredName}'. Original backup was not modified.");
+            await RefreshAvds();
+            avds.SelectedItem = restoredName;
+            MessageBox.Show($"AVD restored successfully as '{restoredName}'. The original virtual device was left untouched.", "DroidX13", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch
+        {
+            try { if (Directory.Exists(stagingDirectory)) Directory.Delete(stagingDirectory, true); } catch { }
+            try { if (Directory.Exists(targetDirectory)) Directory.Delete(targetDirectory, true); } catch { }
+            try { var pointer = Path.Combine(targetRoot, restoredName + ".ini"); if (File.Exists(pointer)) File.Delete(pointer); } catch { }
+            throw;
+        }
     }
 
     string FindAvdConfigPath(string avdName)

@@ -12,6 +12,8 @@ DroidX13 is not a separate virtualization engine. It installs and controls the o
 - Creates the `DroidX13_API_33` virtual device automatically while preserving an existing device and its data.
 - Detects SDK folders from `ANDROID_SDK_ROOT`, `ANDROID_HOME` and the standard Windows user SDK location.
 - Lists, creates and deletes Android Virtual Devices.
+- Exports a stopped AVD, including its virtual disk and settings, into a portable ZIP backup with a versioned manifest.
+- Restores a DroidX13 AVD backup as a new virtual device without overwriting the existing AVD; import validates the archive, applies safe extraction and checks the restored config.
 - Dedicated installation manager with a user-selected SDK drive/folder, saved installation location, free-space check and retryable setup.
 - Display presets for 16:9, 16:10, 4:3, 4:2, 1:1, 9:16, 3:2, 18:9, 20:9, 21:9 and 4:5, with per-preset resolution and DPI configuration.
 - Device hardware profiles for Samsung, POCO, Infinix and Redmi, plus a generic Android profile.
