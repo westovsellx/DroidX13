@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using System.Text.Json;
+using System.Text.Json;\nusing System.Runtime.InteropServices;
 
 namespace DroidX13.Launcher;
 
@@ -1213,13 +1213,38 @@ internal sealed class MainForm : Form
         Log($"Saved display/device profile to {Path.GetFileName(configPath)}.");
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    struct MemoryStatus
+    {
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhysical;
+        public ulong AvailablePhysical;
+        public ulong TotalPageFile;
+        public ulong AvailablePageFile;
+        public ulong TotalVirtual;
+        public ulong AvailableVirtual;
+        public ulong AvailableExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool GlobalMemoryStatusEx(ref MemoryStatus status);
+
+    static (ulong TotalMb, ulong AvailableMb) GetHostMemoryMb()
+    {
+        var status = new MemoryStatus { Length = (uint)Marshal.SizeOf<MemoryStatus>() };
+        if (!GlobalMemoryStatusEx(ref status) || status.TotalPhysical == 0)
+            return (0, 0);
+        return (status.TotalPhysical / 1024 / 1024, status.AvailablePhysical / 1024 / 1024);
+    }
+
     async Task ApplyGamingProfile()
     {
         var logicalCores = Math.Max(1, Environment.ProcessorCount);
-        var recommendedCores = Math.Clamp(logicalCores - 2, 2, 8);
-        var hostMemory = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
-        var recommendedMemoryMb = hostMemory > 0
-            ? (int)Math.Clamp(hostMemory / 1024d / 1024d * 0.30, 2048, 8192)
+        var recommendedCores = Math.Clamp(logicalCores / 2, 1, 8);
+        var (totalMemoryMb, _) = GetHostMemoryMb();
+        var recommendedMemoryMb = totalMemoryMb > 0
+            ? (int)Math.Clamp(totalMemoryMb * 0.25, 2048, 8192)
             : 4096;
         cores.Value = Math.Clamp(recommendedCores, (int)cores.Minimum, (int)cores.Maximum);
         memory.Value = Math.Clamp(recommendedMemoryMb / 512 * 512, (int)memory.Minimum, (int)memory.Maximum);
@@ -1231,8 +1256,8 @@ internal sealed class MainForm : Form
         windowAnimation.SelectedItem = "0";
         transitionAnimation.SelectedItem = "0";
         animatorDuration.SelectedItem = "0";
-        Log($"Gaming profile prepared: {cores.Value} vCPU, {memory.Value} MB RAM, 720x1280, host GPU. Apply Android animation settings after boot if desired.");
-        Log("The profile leaves CPU and RAM headroom for Windows and the host game/rendering stack; FPS target remains informational.");
+        Log($"Gaming profile prepared: {cores.Value} vCPU, {memory.Value} MB RAM, 720x1280, host GPU. Host memory detection uses Windows physical-memory data.");
+        Log("The profile reserves roughly half the logical CPU threads and about 75% of RAM for Windows, the game host and background services. FPS target remains informational.");
         await Task.CompletedTask;
     }
 
@@ -1258,10 +1283,15 @@ internal sealed class MainForm : Form
         File.Move(temp, configPath, true);
     }
 
+    static string? ParseAvdName(string output) =>
+        output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .FirstOrDefault(line => line.Length > 0 && !line.Equals("OK", StringComparison.OrdinalIgnoreCase));
+
     async Task StartEmulator()
     {
         if (sdk is null || avds.SelectedItem is not string name) throw new InvalidOperationException("Select an AVD first.");
-        if (!Regex.IsMatch(resolution.Text, @"^\d{3,5}x\d{3,5}$")) throw new InvalidOperationException("Resolution must look like 1080x1920.");
+        if (!Regex.IsMatch(resolution.Text, @"^\\d{3,5}x\\d{3,5}$")) throw new InvalidOperationException("Resolution must look like 1080x1920.");
         if (emulator is { HasExited: false }) { Log("The emulator process launched by this app is already running."); return; }
 
         var start = new ProcessStartInfo(Emu)
@@ -1272,21 +1302,29 @@ internal sealed class MainForm : Form
         var selectedGpu = gpuMode.SelectedItem?.ToString() ?? "auto";
         var selectedDevice = deviceProfile.SelectedItem as DevicePreset ?? devicePresets.First();
         var size = resolution.Text.Split('x');
-        var hostMemoryMb = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1024 / 1024;
-        if (hostMemoryMb > 0 && (long)memory.Value > hostMemoryMb * 0.70)
-            throw new InvalidOperationException($"Выбрано {memory.Value} MB RAM для эмулятора, но это более 70% доступной памяти хоста ({hostMemoryMb} MB). Уменьши RAM, чтобы Windows и игра не начали активно использовать файл подкачки.");
-        if ((int)cores.Value > Math.Max(2, Environment.ProcessorCount - 1))
-            Log("WARNING: Emulator CPU allocation is high for this host and may reduce Windows/game responsiveness.");
+        var (totalHostMemoryMb, availableHostMemoryMb) = GetHostMemoryMb();
+        if (totalHostMemoryMb > 0)
+        {
+            var reserveMb = 1536UL;
+            var availableAfterReserve = availableHostMemoryMb > reserveMb ? availableHostMemoryMb - reserveMb : 0;
+            var safeMemoryMb = Math.Min((ulong)(totalHostMemoryMb * 0.65), availableAfterReserve);
+            if ((ulong)memory.Value > safeMemoryMb)
+                throw new InvalidOperationException($"Для эмулятора выбрано {memory.Value} MB, но сейчас безопасный лимит около {safeMemoryMb} MB (RAM всего {totalHostMemoryMb} MB, свободно {availableHostMemoryMb} MB). Уменьши RAM или закрой фоновые приложения, чтобы Windows и игра не ушли в активную подкачку.");
+        }
+        if ((int)cores.Value > Math.Max(1, Environment.ProcessorCount / 2))
+            Log("WARNING: Emulator CPU allocation exceeds half of the logical host threads and may reduce Windows/game responsiveness.");
+
         ApplyAvdConfiguration(name, int.Parse(size[0]), int.Parse(size[1]), (int)displayDensity.Value, selectedDevice);
         ApplyAvdPerformanceConfiguration(name);
         var existingEmulatorSerials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var existingDevices = await Exec(Adb, "devices", 15000);
-        foreach (var line in existingDevices.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Skip(1))
+        foreach (var line in existingDevices.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries).Skip(1))
         {
             var serial = line.Trim().Split(' ', 2)[0];
             if (serial.StartsWith("emulator-", StringComparison.OrdinalIgnoreCase))
                 existingEmulatorSerials.Add(serial);
         }
+
         foreach (var arg in new[] { "-avd", name, "-no-boot-anim", "-accel", "auto", "-netdelay", "none", "-netspeed", "full", "-gpu", selectedGpu, "-cores", ((int)cores.Value).ToString(), "-memory", ((int)memory.Value).ToString(), "-skin", resolution.Text })
             start.ArgumentList.Add(arg);
         foreach (var property in new[]
@@ -1303,43 +1341,65 @@ internal sealed class MainForm : Form
 
         emulator = Process.Start(start) ?? throw new InvalidOperationException("Windows could not start the Android Emulator.");
         Log($"Launching '{name}' (CPU {cores.Value}, RAM {memory.Value} MB, {resolution.Text}, GPU {selectedGpu}, device {selectedDevice.Name}).");
-        Log("The FPS target field is informational; actual frame rate depends on emulator, host GPU and display.");
-        Log("Waiting for this emulator instance to finish booting...");
-        try
+        Log("Waiting for the ADB instance that reports this exact AVD name; unrelated emulators will be ignored.");
+
+        string? emulatorSerial = null;
+        var adbDeadline = DateTime.UtcNow.AddMinutes(3);
+        while (DateTime.UtcNow < adbDeadline && emulatorSerial is null)
         {
-            string? emulatorSerial = null;
-            var deadline = DateTime.UtcNow.AddMinutes(3);
-            while (DateTime.UtcNow < deadline && emulatorSerial is null)
+            if (emulator.HasExited)
+                throw new InvalidOperationException($"Android Emulator exited during startup (code {emulator.ExitCode}). Check the emulator log and GPU/virtualization drivers.");
+            var listed = await Exec(Adb, "devices", 15000);
+            var candidates = listed.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Skip(1).Select(line => line.Trim().Split(' ', 2))
+                .Where(parts => parts.Length == 2 &&
+                    parts[0].StartsWith("emulator-", StringComparison.OrdinalIgnoreCase) &&
+                    parts[1] == "device" && !existingEmulatorSerials.Contains(parts[0]))
+                .Select(parts => parts[0]).ToArray();
+
+            foreach (var candidate in candidates)
             {
-                var listed = await Exec(Adb, "devices", 15000);
-                emulatorSerial = listed.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                    .Skip(1).Select(line => line.Trim().Split(' ', 2))
-                    .Where(parts => parts.Length == 2 && parts[0].StartsWith("emulator-", StringComparison.OrdinalIgnoreCase) && parts[1] == "device" && !existingEmulatorSerials.Contains(parts[0]))
-                    .Select(parts => parts[0]).FirstOrDefault();
-                if (emulatorSerial is null) await Task.Delay(1500);
-            }
-            if (emulatorSerial is null)
-                throw new TimeoutException("The emulator did not appear in ADB within 3 minutes.");
-            Log($"Emulator connected as {emulatorSerial}; waiting for Android framework boot...");
-            var booted = false;
-            while (DateTime.UtcNow < deadline)
-            {
-                var boot = await Exec(Adb, $"-s {emulatorSerial} shell getprop sys.boot_completed", 15000);
-                if (boot.Output.Trim().EndsWith("1", StringComparison.Ordinal))
+                var avdInfo = await Exec(Adb, $"-s {candidate} emu avd name", 10000);
+                if (string.Equals(ParseAvdName(avdInfo.Output), name, StringComparison.OrdinalIgnoreCase))
                 {
-                    booted = true;
+                    emulatorSerial = candidate;
                     break;
                 }
-                await Task.Delay(2000);
             }
-            if (!booted) throw new TimeoutException("Android connected to ADB but did not complete boot within 3 minutes.");
-            Log("Android boot completed. The virtual device is ready.");
+            if (emulatorSerial is null) await Task.Delay(1500);
         }
-        catch (TimeoutException ex)
+        if (emulatorSerial is null)
         {
-            Log($"BOOT WARNING: {ex.Message} The emulator window may still finish starting; use Refresh devices later.");
+            if (emulator.HasExited)
+                throw new InvalidOperationException($"Android Emulator exited before registering with ADB (code {emulator.ExitCode}).");
+            throw new TimeoutException($"AVD '{name}' did not register with ADB within 3 minutes. The emulator process is still running; check virtualization and GPU drivers, then use Refresh devices.");
         }
+
+        Log($"Correct AVD '{name}' connected as {emulatorSerial}; waiting up to 5 minutes for Android framework boot...");
+        var booted = false;
+        var bootDeadline = DateTime.UtcNow.AddMinutes(5);
+        while (DateTime.UtcNow < bootDeadline)
+        {
+            if (emulator.HasExited)
+                throw new InvalidOperationException($"Android Emulator exited while Android was booting (code {emulator.ExitCode}).");
+            var boot = await Exec(Adb, $"-s {emulatorSerial} shell getprop sys.boot_completed", 15000);
+            if (boot.Output.Trim().EndsWith("1", StringComparison.Ordinal))
+            {
+                booted = true;
+                break;
+            }
+            await Task.Delay(2000);
+        }
+        if (!booted)
+            Log("BOOT WARNING: Android is connected to ADB but has not reported sys.boot_completed=1 after 5 minutes. The emulator remains open; use Refresh devices and inspect diagnostics.");
+        else
+            Log("Android boot completed. The selected virtual device is ready.");
+
         await RefreshDevices();
+        var selectedIndex = devices.Items.Cast<object>().Select((item, index) => (item, index))
+            .Where(pair => pair.item.ToString()?.StartsWith(emulatorSerial, StringComparison.OrdinalIgnoreCase) == true)
+            .Select(pair => pair.index).DefaultIfEmpty(-1).First();
+        if (selectedIndex >= 0) devices.SelectedIndex = selectedIndex;
     }
 
     async Task StopEmulator()
