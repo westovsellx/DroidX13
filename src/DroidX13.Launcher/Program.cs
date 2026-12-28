@@ -138,6 +138,7 @@ internal sealed class MainForm : Form
         LabelTo(bar, "Resolution");
         bar.Controls.Add(resolution);
 
+        ButtonTo(bar, "Gaming setup", ApplyGamingProfile);
         ButtonTo(bar, "Start", StartEmulator);
         ButtonTo(bar, "Stop selected", StopEmulator);
         ButtonTo(bar, "Install APK", InstallApk);
@@ -1212,6 +1213,51 @@ internal sealed class MainForm : Form
         Log($"Saved display/device profile to {Path.GetFileName(configPath)}.");
     }
 
+    async Task ApplyGamingProfile()
+    {
+        var logicalCores = Math.Max(1, Environment.ProcessorCount);
+        var recommendedCores = Math.Clamp(logicalCores - 2, 2, 8);
+        var hostMemory = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        var recommendedMemoryMb = hostMemory > 0
+            ? (int)Math.Clamp(hostMemory / 1024d / 1024d * 0.30, 2048, 8192)
+            : 4096;
+        cores.Value = Math.Clamp(recommendedCores, (int)cores.Minimum, (int)cores.Maximum);
+        memory.Value = Math.Clamp(recommendedMemoryMb / 512 * 512, (int)memory.Minimum, (int)memory.Maximum);
+        fps.Value = Math.Min(60, (int)fps.Maximum);
+        gpuMode.SelectedItem = "host";
+        resolution.Text = "720x1280";
+        displayResolution.Text = resolution.Text;
+        displayDensity.Value = 320;
+        windowAnimation.SelectedItem = "0";
+        transitionAnimation.SelectedItem = "0";
+        animatorDuration.SelectedItem = "0";
+        Log($"Gaming profile prepared: {cores.Value} vCPU, {memory.Value} MB RAM, 720x1280, host GPU. Apply Android animation settings after boot if desired.");
+        Log("The profile leaves CPU and RAM headroom for Windows and the host game/rendering stack; FPS target remains informational.");
+        await Task.CompletedTask;
+    }
+
+    void ApplyAvdPerformanceConfiguration(string avdName)
+    {
+        var configPath = FindAvdConfigPath(avdName);
+        if (!File.Exists(configPath)) return;
+        var values = new Dictionary<string, string>
+        {
+            ["hw.cpu.ncore"] = ((int)cores.Value).ToString(),
+            ["hw.ramSize"] = ((int)memory.Value).ToString(),
+            ["hw.gpu.enabled"] = "yes",
+            ["hw.gpu.mode"] = gpuMode.SelectedItem?.ToString() == "host" ? "host" : "auto"
+        };
+        var lines = File.ReadAllLines(configPath).Where(line =>
+        {
+            var separator = line.IndexOf('=');
+            return separator < 0 || !values.ContainsKey(line[..separator].Trim());
+        }).ToList();
+        lines.AddRange(values.Select(pair => $"{pair.Key}={pair.Value}"));
+        var temp = configPath + ".droidx13-performance.tmp";
+        File.WriteAllLines(temp, lines);
+        File.Move(temp, configPath, true);
+    }
+
     async Task StartEmulator()
     {
         if (sdk is null || avds.SelectedItem is not string name) throw new InvalidOperationException("Select an AVD first.");
@@ -1227,7 +1273,13 @@ internal sealed class MainForm : Form
         var selectedDevice = deviceProfile.SelectedItem as DevicePreset ?? devicePresets.First();
         var size = resolution.Text.Split('x');
         ApplyAvdConfiguration(name, int.Parse(size[0]), int.Parse(size[1]), (int)displayDensity.Value, selectedDevice);
-        foreach (var arg in new[] { "-avd", name, "-no-boot-anim", "-gpu", selectedGpu, "-cores", ((int)cores.Value).ToString(), "-memory", ((int)memory.Value).ToString(), "-skin", resolution.Text })
+        ApplyAvdPerformanceConfiguration(name);
+        var hostMemoryMb = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1024 / 1024;
+        if (hostMemoryMb > 0 && (long)memory.Value > hostMemoryMb * 0.70)
+            throw new InvalidOperationException($"Выбрано {memory.Value} MB RAM для эмулятора, но это более 70% доступной памяти хоста ({hostMemoryMb} MB). Уменьши RAM, чтобы Windows и игра не начали активно использовать файл подкачки.");
+        if ((int)cores.Value > Math.Max(2, Environment.ProcessorCount - 1))
+            Log("WARNING: Emulator CPU allocation is high for this host and may reduce Windows/game responsiveness.");
+        foreach (var arg in new[] { "-avd", name, "-no-boot-anim", "-accel", "auto", "-netdelay", "none", "-netspeed", "full", "-gpu", selectedGpu, "-cores", ((int)cores.Value).ToString(), "-memory", ((int)memory.Value).ToString(), "-skin", resolution.Text })
             start.ArgumentList.Add(arg);
         foreach (var property in new[]
         {
@@ -1244,19 +1296,40 @@ internal sealed class MainForm : Form
         emulator = Process.Start(start) ?? throw new InvalidOperationException("Windows could not start the Android Emulator.");
         Log($"Launching '{name}' (CPU {cores.Value}, RAM {memory.Value} MB, {resolution.Text}, GPU {selectedGpu}, device {selectedDevice.Name}).");
         Log("The FPS target field is informational; actual frame rate depends on emulator, host GPU and display.");
-        Log("Waiting for Android to become available over ADB...");
+        Log("Waiting for this emulator instance to finish booting...");
         try
         {
-            await Exec(Adb, "wait-for-device", 180000);
-            var boot = await Exec(Adb, "shell getprop sys.boot_completed", 180000);
-            if (boot.Output.Trim().EndsWith("1", StringComparison.Ordinal))
-                Log("Android boot completed. The virtual device is ready.");
-            else
-                Log("ADB connected, but Android has not confirmed boot completion yet. Refresh devices and wait a little longer.");
+            string? emulatorSerial = null;
+            var deadline = DateTime.UtcNow.AddMinutes(3);
+            while (DateTime.UtcNow < deadline && emulatorSerial is null)
+            {
+                var listed = await Exec(Adb, "devices", 15000);
+                emulatorSerial = listed.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Skip(1).Select(line => line.Trim().Split(' ', 2))
+                    .Where(parts => parts.Length == 2 && parts[0].StartsWith("emulator-", StringComparison.OrdinalIgnoreCase) && parts[1] == "device")
+                    .Select(parts => parts[0]).FirstOrDefault();
+                if (emulatorSerial is null) await Task.Delay(1500);
+            }
+            if (emulatorSerial is null)
+                throw new TimeoutException("The emulator did not appear in ADB within 3 minutes.");
+            Log($"Emulator connected as {emulatorSerial}; waiting for Android framework boot...");
+            var booted = false;
+            while (DateTime.UtcNow < deadline)
+            {
+                var boot = await Exec(Adb, $"-s {emulatorSerial} shell getprop sys.boot_completed", 15000);
+                if (boot.Output.Trim().EndsWith("1", StringComparison.Ordinal))
+                {
+                    booted = true;
+                    break;
+                }
+                await Task.Delay(2000);
+            }
+            if (!booted) throw new TimeoutException("Android connected to ADB but did not complete boot within 3 minutes.");
+            Log("Android boot completed. The virtual device is ready.");
         }
-        catch (TimeoutException)
+        catch (TimeoutException ex)
         {
-            Log("Android boot is taking longer than expected. The emulator window may still finish starting; use Refresh devices later.");
+            Log($"BOOT WARNING: {ex.Message} The emulator window may still finish starting; use Refresh devices later.");
         }
         await RefreshDevices();
     }
