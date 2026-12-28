@@ -1047,9 +1047,27 @@ internal sealed class MainForm : Form
         var source = FindAvdDirectory(name);
         if (!Directory.Exists(source) || !File.Exists(Path.Combine(source, "config.ini")))
             throw new DirectoryNotFoundException($"AVD data directory was not found: {source}");
-        var running = await Exec(Emu, "-list-avds");
         if (emulator is { HasExited: false })
-            throw new InvalidOperationException("Stop the emulator launched by DroidX13 before backing up its AVD. Also close any other emulator window using this AVD.");
+            throw new InvalidOperationException("Stop the emulator launched by DroidX13 before backing up its AVD.");
+        if (File.Exists(Adb))
+        {
+            var connected = await Exec(Adb, "devices");
+            foreach (var line in connected.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries).Skip(1))
+            {
+                var serial = line.Trim().Split(' ', 2)[0];
+                if (!serial.StartsWith("emulator-", StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    var avdInfo = await Exec(Adb, $"-s {serial} emu avd name");
+                    if (avdInfo.Output.Trim().Equals(name, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException($"AVD '{name}' is currently running as {serial}. Stop it before creating a backup.");
+                }
+                catch (InvalidOperationException ex) when (!ex.Message.StartsWith("AVD '", StringComparison.Ordinal))
+                {
+                    Log($"Could not identify running emulator {serial}: {ex.Message}");
+                }
+            }
+        }
         using var dialog = new SaveFileDialog
         {
             Title = "Экспортировать резервную копию AVD",
