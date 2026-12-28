@@ -12,11 +12,88 @@ internal sealed record DevicePreset(string Name, string Manufacturer, string Bra
 
 internal static class Program
 {
+    private static readonly object LogLock = new();
+
     [STAThread]
     static void Main()
     {
-        ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm());
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => ReportFatal("Windows Forms UI thread", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            var exception = e.ExceptionObject as Exception
+                ?? new Exception(e.ExceptionObject?.ToString() ?? "Unknown fatal error");
+            ReportFatal("AppDomain", exception, showDialog: !e.IsTerminating);
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            WriteStartupLog("Unobserved task exception", e.Exception);
+            e.SetObserved();
+        };
+
+        try
+        {
+            WriteStartupLog("Starting DroidX13");
+            ApplicationConfiguration.Initialize();
+            WriteStartupLog("WinForms initialized; creating main window");
+            Application.Run(new MainForm());
+            WriteStartupLog("DroidX13 exited normally");
+        }
+        catch (Exception ex)
+        {
+            ReportFatal("Application startup", ex);
+        }
+    }
+
+    private static string LogPath
+    {
+        get
+        {
+            try
+            {
+                var folder = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "DroidX13", "Logs");
+                Directory.CreateDirectory(folder);
+                return Path.Combine(folder, "startup.log");
+            }
+            catch
+            {
+                return Path.Combine(Path.GetTempPath(), "DroidX13-startup.log");
+            }
+        }
+    }
+
+    private static void WriteStartupLog(string message, Exception? exception = null)
+    {
+        try
+        {
+            lock (LogLock)
+            {
+                File.AppendAllText(LogPath,
+                    $"[{DateTimeOffset.Now:O}] {message}{Environment.NewLine}" +
+                    (exception is null ? "" : exception + Environment.NewLine + Environment.NewLine));
+            }
+        }
+        catch { }
+    }
+
+    private static void ReportFatal(string source, Exception exception, bool showDialog = true)
+    {
+        WriteStartupLog($"FATAL: {source}", exception);
+        if (!showDialog) return;
+
+        try
+        {
+            MessageBox.Show(
+                $"DroidX13 не удалось запустить или произошла критическая ошибка.\n\n" +
+                $"{exception.GetType().Name}: {exception.Message}\n\n" +
+                $"Диагностический журнал:\n{LogPath}",
+                "DroidX13 — ошибка запуска",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
+        }
+        catch { }
     }
 }
 
