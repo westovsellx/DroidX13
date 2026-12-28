@@ -197,6 +197,7 @@ internal sealed class MainForm : Form
         tabs.TabPages.AddRange(new[] { homePage, performancePage, graphicsPage, devicePage, profilesPage, toolsPage, installPage });
         workspace.Controls.Add(tabs);
         tabs.BringToFront();
+        sidebar.BringToFront();
 
         FlowLayoutPanel MakePage(Control page, string title, string subtitle)
         {
