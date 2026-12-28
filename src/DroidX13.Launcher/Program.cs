@@ -136,8 +136,8 @@ internal sealed class MainForm : Form
     public MainForm()
     {
         Text = "DroidX13 — Android Emulator Studio";
-        Size = new Size(1240, 820);
-        MinimumSize = new Size(980, 680);
+        Size = new Size(1536, 900);
+        MinimumSize = new Size(1180, 720);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(13, 13, 18);
         ForeColor = Color.White;
@@ -169,7 +169,7 @@ internal sealed class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
 
-        var header = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(19, 19, 26), Padding = new Padding(16, 5, 18, 5) };
+        var header = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(17, 17, 23), Padding = new Padding(16, 5, 18, 5) };
         var logo = new PictureBox { Size = new Size(44, 44), Location = new Point(15, 10), SizeMode = PictureBoxSizeMode.Zoom };
         if (Icon is not null) logo.Image = Icon.ToBitmap();
         header.Controls.Add(logo);
@@ -239,9 +239,9 @@ internal sealed class MainForm : Form
         root.Controls.Add(workspace, 0, 1);
         var sidebar = new FlowLayoutPanel
         {
-            Dock = DockStyle.Left, Width = 194, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true, Padding = new Padding(12, 18, 10, 12),
-            BackColor = Color.FromArgb(19, 19, 26)
+            Dock = DockStyle.Left, Width = 88, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, AutoScroll = true, Padding = new Padding(14, 14, 12, 12),
+            BackColor = Color.FromArgb(17, 17, 23)
         };
         workspace.Controls.Add(sidebar);
 
@@ -255,15 +255,17 @@ internal sealed class MainForm : Form
         workspace.Controls.Add(tabs);
         tabs.BringToFront();
 
-        AddNavigationButton(sidebar, "▦   Библиотека", () => tabs.SelectedTab = managementPage, true);
-        AddNavigationButton(sidebar, "◈   Производительность", () => tabs.SelectedTab = managementPage);
-        AddNavigationButton(sidebar, "▱   Графика и экран", () => tabs.SelectedTab = settingsPage);
-        AddNavigationButton(sidebar, "▣   Профили устройств", () => tabs.SelectedTab = settingsPage);
-        AddNavigationButton(sidebar, "⚙   Установка SDK", () => tabs.SelectedTab = installPage);
-        AddNavigationButton(sidebar, "⌘   Инструменты ADB", () => tabs.SelectedTab = managementPage);
-        AddNavigationButton(sidebar, "▤   Журнал", () => { tabs.SelectedTab = managementPage; output.Focus(); });
-        sidebar.Controls.Add(new Panel { Height = 18, Width = 160 });
-        sidebar.Controls.Add(new Label { Text = "DROIDX13  •  API 33", AutoSize = true, ForeColor = Color.FromArgb(112, 106, 120), Font = new Font("Segoe UI", 8, FontStyle.Bold), Margin = new Padding(8, 12, 4, 4) });
+        AddNavigationButton(sidebar, "▦", () => tabs.SelectedTab = managementPage, true);
+        AddNavigationButton(sidebar, "▣", () => tabs.SelectedTab = managementPage);
+        AddNavigationButton(sidebar, "◴", () => tabs.SelectedTab = managementPage);
+        AddNavigationButton(sidebar, "▱", () => tabs.SelectedTab = settingsPage);
+        AddNavigationButton(sidebar, "▯", () => tabs.SelectedTab = settingsPage);
+        AddNavigationButton(sidebar, "⌘", () => tabs.SelectedTab = managementPage);
+        AddNavigationButton(sidebar, "☷", () => tabs.SelectedTab = managementPage);
+        AddNavigationButton(sidebar, "♙", () => tabs.SelectedTab = settingsPage);
+        AddNavigationButton(sidebar, "▤", () => tabs.SelectedTab = installPage);
+        sidebar.Controls.Add(new Panel { Height = 18, Width = 58 });
+        sidebar.Controls.Add(new Label { Text = "DX13", AutoSize = true, ForeColor = Color.FromArgb(112, 106, 120), Font = new Font("Segoe UI", 8, FontStyle.Bold), Margin = new Padding(12, 12, 4, 4) });
         sidebar.BringToFront();
 
         var managementLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(4) };
@@ -342,14 +344,15 @@ internal sealed class MainForm : Form
     {
         var button = new Button
         {
-            Text = caption, Width = 166, Height = 43, TextAlign = ContentAlignment.MiddleLeft,
-            FlatStyle = FlatStyle.Flat, BackColor = selected ? Color.FromArgb(61, 38, 51) : Color.FromArgb(19, 19, 26),
-            ForeColor = selected ? Color.FromArgb(248, 164, 195) : Color.FromArgb(190, 184, 197),
-            Font = new Font("Segoe UI", 9, selected ? FontStyle.Bold : FontStyle.Regular),
-            Margin = new Padding(2, 4, 2, 4), Padding = new Padding(10, 0, 4, 0), Cursor = Cursors.Hand
+            Text = caption, Width = 54, Height = 54, TextAlign = ContentAlignment.MiddleCenter,
+            FlatStyle = FlatStyle.Flat, BackColor = selected ? Color.FromArgb(236, 151, 185) : Color.FromArgb(29, 28, 37),
+            ForeColor = selected ? Color.FromArgb(35, 22, 30) : Color.FromArgb(202, 190, 205),
+            Font = new Font("Segoe UI Symbol", 17, selected ? FontStyle.Bold : FontStyle.Regular),
+            Margin = new Padding(2, 5, 2, 5), Padding = new Padding(0), Cursor = Cursors.Hand
         };
-        button.FlatAppearance.BorderSize = selected ? 1 : 0;
-        button.FlatAppearance.BorderColor = Color.FromArgb(135, 79, 106);
+        button.FlatAppearance.BorderSize = selected ? 0 : 1;
+        button.FlatAppearance.BorderColor = Color.FromArgb(44, 42, 54);
+        button.FlatAppearance.MouseOverBackColor = Color.FromArgb(62, 42, 55);
         button.Click += (_, _) => navigate();
         parent.Controls.Add(button);
     }
