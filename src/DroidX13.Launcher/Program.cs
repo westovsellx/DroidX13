@@ -2,7 +2,8 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using System.Text.Json;\nusing System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Runtime.InteropServices;
 
 namespace DroidX13.Launcher;
 
