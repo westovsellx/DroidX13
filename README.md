@@ -18,6 +18,7 @@ DroidX13 is not a separate virtualization engine. It installs and controls the o
 - Display presets for 16:9, 16:10, 4:3, 4:2, 1:1, 9:16, 3:2, 18:9, 20:9, 21:9 and 4:5, with per-preset resolution and DPI configuration.
 - Device hardware profiles for Samsung, POCO, Infinix and Redmi, plus a generic Android profile.
 - Launches an AVD with configurable virtual CPU count, RAM, display resolution and GPU renderer.
+- One-click **Gaming setup** profile recommends a conservative CPU/RAM allocation based on host resources, selects host GPU rendering and a lighter 720p display profile; resource validation warns against starving Windows and the game host.
 - Dedicated **Экран и графика** tab: apply/reset Android display resolution, DPI and orientation over ADB.
 - Configure Android window, transition and animator-duration scales, or disable all system animations.
 - Select automatic, host GPU or SwiftShader software rendering for the next emulator launch.
@@ -71,6 +72,7 @@ dotnet publish src/DroidX13.Launcher/DroidX13.Launcher.csproj -c Release -r win-
 
 - GPU renderer changes take effect after restarting the emulator. Resolution and DPI are also written into the selected AVD's `config.ini` for subsequent launches.
 - Manufacturer/model profiles update the AVD hardware metadata and pass emulator startup system properties. They do not install Samsung/MIUI/HyperOS/XOS firmware and do not provide OEM certification or Google Play integrity. Display and animation settings are applied to the selected running ADB device.
+- The Gaming setup profile is a starting point, not a universal optimum: host GPU driver, hardware virtualization, game engine, host thermals and available RAM determine actual performance. It does not overclock hardware or guarantee a fixed FPS.
 - The FPS target control is informational only. The Android Emulator does not provide a portable command-line FPS-cap switch; actual frame rate depends on host hardware, guest workload, rendering and display refresh rate.
 - The Android display opens in the official Emulator window; it is not embedded inside the DroidX13 control panel.
 - The default image is Google APIs (not Google Play). Google Play system images and proprietary Google services are not redistributed by this project.
