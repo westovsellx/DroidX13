@@ -1272,13 +1272,21 @@ internal sealed class MainForm : Form
         var selectedGpu = gpuMode.SelectedItem?.ToString() ?? "auto";
         var selectedDevice = deviceProfile.SelectedItem as DevicePreset ?? devicePresets.First();
         var size = resolution.Text.Split('x');
-        ApplyAvdConfiguration(name, int.Parse(size[0]), int.Parse(size[1]), (int)displayDensity.Value, selectedDevice);
-        ApplyAvdPerformanceConfiguration(name);
         var hostMemoryMb = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1024 / 1024;
         if (hostMemoryMb > 0 && (long)memory.Value > hostMemoryMb * 0.70)
             throw new InvalidOperationException($"Выбрано {memory.Value} MB RAM для эмулятора, но это более 70% доступной памяти хоста ({hostMemoryMb} MB). Уменьши RAM, чтобы Windows и игра не начали активно использовать файл подкачки.");
         if ((int)cores.Value > Math.Max(2, Environment.ProcessorCount - 1))
             Log("WARNING: Emulator CPU allocation is high for this host and may reduce Windows/game responsiveness.");
+        ApplyAvdConfiguration(name, int.Parse(size[0]), int.Parse(size[1]), (int)displayDensity.Value, selectedDevice);
+        ApplyAvdPerformanceConfiguration(name);
+        var existingEmulatorSerials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var existingDevices = await Exec(Adb, "devices", 15000);
+        foreach (var line in existingDevices.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Skip(1))
+        {
+            var serial = line.Trim().Split(' ', 2)[0];
+            if (serial.StartsWith("emulator-", StringComparison.OrdinalIgnoreCase))
+                existingEmulatorSerials.Add(serial);
+        }
         foreach (var arg in new[] { "-avd", name, "-no-boot-anim", "-accel", "auto", "-netdelay", "none", "-netspeed", "full", "-gpu", selectedGpu, "-cores", ((int)cores.Value).ToString(), "-memory", ((int)memory.Value).ToString(), "-skin", resolution.Text })
             start.ArgumentList.Add(arg);
         foreach (var property in new[]
@@ -1306,7 +1314,7 @@ internal sealed class MainForm : Form
                 var listed = await Exec(Adb, "devices", 15000);
                 emulatorSerial = listed.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                     .Skip(1).Select(line => line.Trim().Split(' ', 2))
-                    .Where(parts => parts.Length == 2 && parts[0].StartsWith("emulator-", StringComparison.OrdinalIgnoreCase) && parts[1] == "device")
+                    .Where(parts => parts.Length == 2 && parts[0].StartsWith("emulator-", StringComparison.OrdinalIgnoreCase) && parts[1] == "device" && !existingEmulatorSerials.Contains(parts[0]))
                     .Select(parts => parts[0]).FirstOrDefault();
                 if (emulatorSerial is null) await Task.Delay(1500);
             }
