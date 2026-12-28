@@ -1052,7 +1052,7 @@ internal sealed class MainForm : Form
         if (File.Exists(Adb))
         {
             var connected = await Exec(Adb, "devices");
-            foreach (var line in connected.Output.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries).Skip(1))
+            foreach (var line in connected.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Skip(1))
             {
                 var serial = line.Trim().Split(' ', 2)[0];
                 if (!serial.StartsWith("emulator-", StringComparison.OrdinalIgnoreCase)) continue;
@@ -1078,7 +1078,8 @@ internal sealed class MainForm : Form
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         if (File.Exists(dialog.FileName)) File.Delete(dialog.FileName);
-        ZipFile.CreateFromDirectory(source, dialog.FileName, CompressionLevel.Optimal, false);
+        Log("Creating AVD backup. This can take several minutes for large virtual disks...");
+        await Task.Run(() => ZipFile.CreateFromDirectory(source, dialog.FileName, CompressionLevel.Optimal, false));
         using (var archive = ZipFile.Open(dialog.FileName, ZipArchiveMode.Update))
         {
             var entry = archive.CreateEntry(".droidx13-backup.json", CompressionLevel.Optimal);
@@ -1097,13 +1098,18 @@ internal sealed class MainForm : Form
             Filter = "DroidX13 AVD backup (*.droidx13.zip;*.zip)|*.droidx13.zip;*.zip|All files (*.*)|*.*"
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        using var archive = ZipFile.OpenRead(dialog.FileName);
-        var manifestEntry = archive.GetEntry(".droidx13-backup.json")
-            ?? throw new InvalidDataException("This ZIP is not a DroidX13 AVD backup (manifest is missing).");
-        if (archive.Entries.Count > 20000 || archive.Entries.Sum(e => e.Length) > 40L * 1024 * 1024 * 1024)
-            throw new InvalidDataException("Backup archive exceeds the safety limits.");
-        using var manifestStream = manifestEntry.Open();
-        using var manifest = await JsonDocument.ParseAsync(manifestStream);
+        JsonDocument manifest;
+        using (var archive = ZipFile.OpenRead(dialog.FileName))
+        {
+            var manifestEntry = archive.GetEntry(".droidx13-backup.json")
+                ?? throw new InvalidDataException("This ZIP is not a DroidX13 AVD backup (manifest is missing).");
+            if (archive.Entries.Count > 20000 || archive.Entries.Sum(e => e.Length) > 40L * 1024 * 1024 * 1024)
+                throw new InvalidDataException("Backup archive exceeds the safety limits.");
+            using var manifestStream = manifestEntry.Open();
+            manifest = await JsonDocument.ParseAsync(manifestStream);
+        }
+        using (manifest)
+        {
         var root = manifest.RootElement;
         if (!root.TryGetProperty("format", out var format) || format.GetString() != "DroidX13.AvdBackup" ||
             !root.TryGetProperty("version", out var version) || version.GetInt32() != 1 ||
@@ -1120,7 +1126,10 @@ internal sealed class MainForm : Form
         var stagingDirectory = Path.Combine(targetRoot, ".droidx13-restore-" + Guid.NewGuid().ToString("N"));
         try
         {
-            ZipFile.ExtractToDirectory(dialog.FileName, stagingDirectory, false);
+            Log("Restoring AVD files. Large backups may take several minutes...");
+            await Task.Run(() => ZipFile.ExtractToDirectory(dialog.FileName, stagingDirectory, false));
+            var manifestFile = Path.Combine(stagingDirectory, ".droidx13-backup.json");
+            if (File.Exists(manifestFile)) File.Delete(manifestFile);
             var restoredConfig = Path.Combine(stagingDirectory, "config.ini");
             if (!File.Exists(restoredConfig))
                 throw new InvalidDataException("Backup does not contain a valid AVD config.ini.");
@@ -1147,6 +1156,7 @@ internal sealed class MainForm : Form
             try { if (Directory.Exists(targetDirectory)) Directory.Delete(targetDirectory, true); } catch { }
             try { var pointer = Path.Combine(targetRoot, restoredName + ".ini"); if (File.Exists(pointer)) File.Delete(pointer); } catch { }
             throw;
+        }
         }
     }
 
