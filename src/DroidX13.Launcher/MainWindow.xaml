@@ -15,24 +15,24 @@
         <StackPanel DockPanel.Dock="Top">
           <StackPanel Orientation="Horizontal" Margin="8,4,0,38">
             <Border Width="38" Height="38" CornerRadius="12" Background="#7667F4"><TextBlock Text="D" FontSize="23" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center"><TextBlock Text="DROIDX13" FontWeight="Bold" FontSize="16" CharacterSpacing="90"/><TextBlock Text="ANDROID GAMING HUB" FontSize="9" Foreground="#8794A8" CharacterSpacing="110" Margin="0,3,0,0"/></StackPanel>
+            <StackPanel Margin="11,0,0,0" VerticalAlignment="Center"><TextBlock Text="DROIDX13" FontWeight="Bold" FontSize="16"/><TextBlock Text="ANDROID GAMING HUB" FontSize="9" Foreground="#8794A8" Margin="0,3,0,0"/></StackPanel>
           </StackPanel>
-          <TextBlock Text="WORKSPACE" Foreground="#65738A" FontSize="10" FontWeight="Bold" CharacterSpacing="140" Margin="12,0,0,12"/>
+          <TextBlock Text="WORKSPACE" Foreground="#65738A" FontSize="10" FontWeight="Bold" Margin="12,0,0,12"/>
           <Button Style="{StaticResource NavButton}" Click="Dashboard_Click" Background="#20243A" Foreground="#BEB6FF"><StackPanel Orientation="Horizontal"><TextBlock Text="◈" FontSize="17" Width="30"/><TextBlock Text="Overview" VerticalAlignment="Center"/></StackPanel></Button>
           <Button Style="{StaticResource NavButton}" Click="Library_Click"><StackPanel Orientation="Horizontal"><TextBlock Text="▦" FontSize="17" Width="30"/><TextBlock Text="Game library" VerticalAlignment="Center"/></StackPanel></Button>
           <Button Style="{StaticResource NavButton}" Click="Performance_Click"><StackPanel Orientation="Horizontal"><TextBlock Text="⌁" FontSize="19" Width="30"/><TextBlock Text="Performance" VerticalAlignment="Center"/></StackPanel></Button>
           <Button Style="{StaticResource NavButton}" Click="Settings_Click"><StackPanel Orientation="Horizontal"><TextBlock Text="⚙" FontSize="17" Width="30"/><TextBlock Text="Settings" VerticalAlignment="Center"/></StackPanel></Button>
         </StackPanel>
         <Border DockPanel.Dock="Bottom" Background="#151D2A" CornerRadius="13" Padding="13" Margin="0,20,0,0">
-          <StackPanel><TextBlock Text="EMULATOR STATUS" FontSize="10" Foreground="#8794A8" CharacterSpacing="90"/><StackPanel Orientation="Horizontal" Margin="0,12,0,4"><Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#E6AD59" Margin="0,0,8,0"/><TextBlock x:Name="StatusText" Text="Checking system…" FontSize="12" FontWeight="SemiBold"/></StackPanel><TextBlock x:Name="SdkStatus" Text="Android SDK" FontSize="10" Foreground="#8794A8" TextTrimming="CharacterEllipsis"/></StackPanel>
+          <StackPanel><TextBlock Text="EMULATOR STATUS" FontSize="10" Foreground="#8794A8"/><StackPanel Orientation="Horizontal" Margin="0,12,0,4"><Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#E6AD59" Margin="0,0,8,0"/><TextBlock x:Name="StatusText" Text="Checking system…" FontSize="12" FontWeight="SemiBold"/></StackPanel><TextBlock x:Name="SdkStatus" Text="Android SDK" FontSize="10" Foreground="#8794A8" TextTrimming="CharacterEllipsis"/></StackPanel>
         </Border>
       </DockPanel>
     </Border>
     <Grid Grid.Column="1" Margin="34,25,34,26">
       <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Grid>
-        <StackPanel VerticalAlignment="Center"><TextBlock x:Name="PageEyebrow" Text="YOUR ANDROID SPACE" Foreground="#8B7CFF" FontSize="10" FontWeight="Bold" CharacterSpacing="160"/><TextBlock x:Name="PageTitle" Text="Good to see you." FontSize="25" FontWeight="SemiBold" Margin="0,3,0,0"/></StackPanel>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"><Border Background="#151D2A" CornerRadius="9" Padding="12,8" Margin="0,0,10,0"><StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#52D6A0" Margin="0,0,8,0"/><TextBlock Text="LOCAL SESSION" FontSize="10" Foreground="#B6C2D3" CharacterSpacing="65"/></StackPanel></Border><Button Style="{StaticResource SecondaryButton}" Padding="13,9" Click="Refresh_Click" Content="↻  Refresh"/></StackPanel>
+        <StackPanel VerticalAlignment="Center"><TextBlock x:Name="PageEyebrow" Text="YOUR ANDROID SPACE" Foreground="#8B7CFF" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="PageTitle" Text="Good to see you." FontSize="25" FontWeight="SemiBold" Margin="0,3,0,0"/></StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"><Border Background="#151D2A" CornerRadius="9" Padding="12,8" Margin="0,0,10,0"><StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#52D6A0" Margin="0,0,8,0"/><TextBlock Text="LOCAL SESSION" FontSize="10" Foreground="#B6C2D3"/></StackPanel></Border><Button Style="{StaticResource SecondaryButton}" Padding="13,9" Click="Refresh_Click" Content="↻  Refresh"/></StackPanel>
       </Grid>
       <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
         <StackPanel x:Name="PageContent" Margin="0,18,0,0">
@@ -41,7 +41,7 @@
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <StackPanel VerticalAlignment="Center">
-                <Border Background="#FFFFFF16" CornerRadius="7" Padding="10,5" HorizontalAlignment="Left"><TextBlock Text="BUILT FOR YOUR NEXT SESSION" FontSize="9" FontWeight="Bold" CharacterSpacing="100"/></Border>
+                <Border Background="#FFFFFF16" CornerRadius="7" Padding="10,5" HorizontalAlignment="Left"><TextBlock Text="BUILT FOR YOUR NEXT SESSION" FontSize="9" FontWeight="Bold"/></Border>
                 <TextBlock Text="Your games.&#x0a;Your performance." FontSize="34" FontWeight="Bold" LineHeight="42" Margin="0,16,0,8"/>
                 <TextBlock Text="A cleaner way to manage your Android environment." Foreground="#BAC6DA" FontSize="13" Margin="0,0,0,22"/>
                 <StackPanel Orientation="Horizontal"><Button Style="{StaticResource PrimaryButton}" Click="Launch_Click" Content="▶   Launch emulator" Margin="0,0,10,0"/><Button Style="{StaticResource SecondaryButton}" Click="Library_Click" Content="Explore library"/></StackPanel>
@@ -65,7 +65,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="1.12*"/><ColumnDefinition Width=".88*"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource Card}" Margin="0,0,10,0">
               <StackPanel>
-                <Grid Margin="0,0,0,18"><TextBlock Text="Quick launch" Style="{StaticResource SectionTitle}"/><TextBlock Text="DEVICE CONFIGURATION" Foreground="#8794A8" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Center" CharacterSpacing="70"/></Grid>
+                <Grid Margin="0,0,0,18"><TextBlock Text="Quick launch" Style="{StaticResource SectionTitle}"/><TextBlock Text="DEVICE CONFIGURATION" Foreground="#8794A8" FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
                 <TextBlock Text="Virtual device" Style="{StaticResource SmallLabel}" Margin="0,0,0,7"/>
                 <ComboBox x:Name="AvdPicker" DisplayMemberPath="."/>
                 <Grid Margin="0,16,0,14"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel Margin="0,0,10,0"><TextBlock Text="CPU CORES" Style="{StaticResource SmallLabel}" Margin="0,0,0,7"/><ComboBox x:Name="CpuPicker" SelectedIndex="3"><ComboBoxItem Content="2 cores"/><ComboBoxItem Content="4 cores"/><ComboBoxItem Content="6 cores"/><ComboBoxItem Content="8 cores"/></ComboBox></StackPanel><StackPanel Grid.Column="1" Margin="10,0,0,0"><TextBlock Text="MEMORY" Style="{StaticResource SmallLabel}" Margin="0,0,0,7"/><ComboBox x:Name="MemoryPicker" SelectedIndex="2"><ComboBoxItem Content="2048 MB"/><ComboBoxItem Content="3072 MB"/><ComboBoxItem Content="4096 MB"/><ComboBoxItem Content="6144 MB"/><ComboBoxItem Content="8192 MB"/></ComboBox></StackPanel></Grid>
@@ -84,7 +84,7 @@
             </Border>
           </Grid>
           <Border Style="{StaticResource Card}" Margin="0,18,0,0">
-            <StackPanel><Grid><TextBlock Text="Activity console" Style="{StaticResource SectionTitle}"/><TextBlock Text="LIVE OUTPUT" FontSize="9" Foreground="#8794A8" HorizontalAlignment="Right" VerticalAlignment="Center" CharacterSpacing="90"/></Grid><Border Background="#0A0E15" CornerRadius="10" Padding="12" Margin="0,14,0,0" Height="125"><ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="ConsoleText" Text="DroidX13 initialized. Waiting for system checks…" Foreground="#A8B6CA" FontFamily="Cascadia Code, Consolas" FontSize="11" TextWrapping="Wrap"/></ScrollViewer></Border></StackPanel>
+            <StackPanel><Grid><TextBlock Text="Activity console" Style="{StaticResource SectionTitle}"/><TextBlock Text="LIVE OUTPUT" FontSize="9" Foreground="#8794A8" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid><Border Background="#0A0E15" CornerRadius="10" Padding="12" Margin="0,14,0,0" Height="125"><ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="ConsoleText" Text="DroidX13 initialized. Waiting for system checks…" Foreground="#A8B6CA" FontFamily="Cascadia Code, Consolas" FontSize="11" TextWrapping="Wrap"/></ScrollViewer></Border></StackPanel>
           </Border>
         </StackPanel>
       </ScrollViewer>
