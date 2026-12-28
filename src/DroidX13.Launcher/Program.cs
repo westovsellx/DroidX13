@@ -264,6 +264,7 @@ internal sealed class MainForm : Form
         AddNavigationButton(sidebar, "▤   Журнал", () => { tabs.SelectedTab = managementPage; output.Focus(); });
         sidebar.Controls.Add(new Panel { Height = 18, Width = 160 });
         sidebar.Controls.Add(new Label { Text = "DROIDX13  •  API 33", AutoSize = true, ForeColor = Color.FromArgb(112, 106, 120), Font = new Font("Segoe UI", 8, FontStyle.Bold), Margin = new Padding(8, 12, 4, 4) });
+        sidebar.BringToFront();
 
         var managementLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(4) };
         managementLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 155));
@@ -274,6 +275,7 @@ internal sealed class MainForm : Form
 
         BuildDisplaySettingsPage(settingsPage);
         BuildSetupPage(installPage);
+        ApplyVisualTheme(this);
         sdk = FindSdk() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Android", "Sdk");
         sdkPathLabel.Text = sdk;
         SelectFirstIfAvailable(resolutionProfile);
@@ -288,6 +290,51 @@ internal sealed class MainForm : Form
         Log("Use Install / Repair Android 13 to install or repair ADB, Emulator, API 33 and the Google APIs x86_64 image.");
         Log("* FPS target is informational: the Android Emulator does not expose a portable FPS-cap command-line switch.");
         Shown += async (_, _) => { await RefreshAvds(); await RefreshDevices(); };
+    }
+
+    void ApplyVisualTheme(Control parent)
+    {
+        foreach (Control control in parent.Controls)
+        {
+            switch (control)
+            {
+                case Button button:
+                    button.FlatStyle = FlatStyle.Flat;
+                    button.FlatAppearance.BorderSize = 0;
+                    button.BackColor = button.Text.Contains("Start", StringComparison.OrdinalIgnoreCase) ||
+                                       button.Text.Contains("Применить", StringComparison.OrdinalIgnoreCase) ||
+                                       button.Text.Contains("УСТАНОВИТЬ", StringComparison.OrdinalIgnoreCase)
+                        ? Color.FromArgb(224, 139, 173) : Color.FromArgb(39, 38, 48);
+                    button.ForeColor = button.BackColor == Color.FromArgb(224, 139, 173)
+                        ? Color.FromArgb(35, 22, 30) : Color.FromArgb(230, 224, 234);
+                    button.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+                    button.Cursor = Cursors.Hand;
+                    break;
+                case ComboBox combo:
+                    combo.BackColor = Color.FromArgb(37, 36, 46);
+                    combo.ForeColor = Color.FromArgb(236, 229, 239);
+                    combo.FlatStyle = FlatStyle.Flat;
+                    break;
+                case TextBox textBox:
+                    textBox.BackColor = Color.FromArgb(24, 23, 31);
+                    textBox.ForeColor = Color.FromArgb(235, 229, 238);
+                    textBox.BorderStyle = BorderStyle.FixedSingle;
+                    break;
+                case NumericUpDown numeric:
+                    numeric.BackColor = Color.FromArgb(37, 36, 46);
+                    numeric.ForeColor = Color.FromArgb(236, 229, 239);
+                    break;
+                case GroupBox group:
+                    group.ForeColor = Color.FromArgb(244, 151, 185);
+                    group.BackColor = Color.FromArgb(25, 24, 32);
+                    break;
+                case TabPage page:
+                    page.BackColor = Color.FromArgb(13, 13, 18);
+                    page.ForeColor = Color.FromArgb(230, 224, 234);
+                    break;
+            }
+            if (control.HasChildren) ApplyVisualTheme(control);
+        }
     }
 
     void AddNavigationButton(Control parent, string caption, Action navigate, bool selected = false)
