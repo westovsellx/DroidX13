@@ -124,7 +124,7 @@ internal sealed class MainForm : Form
     readonly TextBox output = new()
     {
         Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill,
-        BackColor = Color.FromArgb(18, 22, 30), ForeColor = Color.Gainsboro, Font = new Font("Consolas", 9)
+        BackColor = Color.FromArgb(15, 15, 21), ForeColor = Color.FromArgb(205, 199, 210), Font = new Font("Consolas", 9)
     };
 
     string? sdk;
@@ -139,7 +139,7 @@ internal sealed class MainForm : Form
         Size = new Size(1240, 820);
         MinimumSize = new Size(980, 680);
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(16, 21, 34);
+        BackColor = Color.FromArgb(13, 13, 18);
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 9);
         DoubleBuffered = true;
@@ -163,31 +163,39 @@ internal sealed class MainForm : Form
         transitionAnimation.SelectedItem = "1";
         animatorDuration.SelectedItem = "1";
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(12), BackColor = BackColor };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 68));
+        // Xeno-inspired shell: graphite canvas, rose accent, compact top bar and left navigation.
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, Padding = new Padding(0), BackColor = Color.FromArgb(13, 13, 18) };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
 
-        var header = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(24, 35, 57), Padding = new Padding(12, 6, 12, 6) };
-        var logo = new PictureBox { Size = new Size(54, 54), Location = new Point(8, 6), SizeMode = PictureBoxSizeMode.Zoom };
+        var header = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(19, 19, 26), Padding = new Padding(16, 5, 18, 5) };
+        var logo = new PictureBox { Size = new Size(44, 44), Location = new Point(15, 10), SizeMode = PictureBoxSizeMode.Zoom };
         if (Icon is not null) logo.Image = Icon.ToBitmap();
         header.Controls.Add(logo);
         header.Controls.Add(new Label
         {
-            Text = "DroidX13", Location = new Point(76, 8), AutoSize = true,
-            ForeColor = Color.FromArgb(90, 220, 255), Font = new Font("Segoe UI", 20, FontStyle.Bold)
+            Text = "DroidX13", Location = new Point(68, 8), AutoSize = true,
+            ForeColor = Color.FromArgb(244, 151, 185), Font = new Font("Segoe UI", 19, FontStyle.Bold)
         });
         header.Controls.Add(new Label
         {
-            Text = "ANDROID EMULATOR STUDIO  •  API 33", Location = new Point(79, 40), AutoSize = true,
-            ForeColor = Color.FromArgb(174, 190, 218), Font = new Font("Segoe UI", 8, FontStyle.Bold)
+            Text = "ANDROID EMULATOR STUDIO", Location = new Point(71, 39), AutoSize = true,
+            ForeColor = Color.FromArgb(151, 145, 158), Font = new Font("Segoe UI", 8, FontStyle.Bold)
         });
+        var headerStatus = new Label
+        {
+            Text = "●  ГОТОВ К РАБОТЕ", AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            ForeColor = Color.FromArgb(122, 214, 177), Font = new Font("Segoe UI", 9, FontStyle.Bold),
+            Location = new Point(Math.Max(300, ClientSize.Width - 210), 24)
+        };
+        header.Controls.Add(headerStatus);
         root.Controls.Add(header, 0, 0);
 
         var bar = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, AutoScroll = true,
-            BackColor = Color.FromArgb(38, 45, 58), Padding = new Padding(5)
+            BackColor = Color.FromArgb(28, 27, 36), Padding = new Padding(5)
         };
         root.Controls.Add(bar, 0, 1);
 
@@ -227,14 +235,35 @@ internal sealed class MainForm : Form
         ButtonTo(bar, "Сохранить журнал", SaveLog);
         bar.Controls.Add(command);
 
-        var tabs = new TabControl { Dock = DockStyle.Fill };
-        var managementPage = new TabPage("Управление") { BackColor = BackColor, ForeColor = ForeColor };
-        var settingsPage = new TabPage("Экран и графика") { BackColor = BackColor, ForeColor = ForeColor };
-        var installPage = new TabPage("Установка") { BackColor = BackColor, ForeColor = ForeColor };
+        var workspace = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(13, 13, 18), Padding = new Padding(0) };
+        root.Controls.Add(workspace, 0, 1);
+        var sidebar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Left, Width = 194, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, AutoScroll = true, Padding = new Padding(12, 18, 10, 12),
+            BackColor = Color.FromArgb(19, 19, 26)
+        };
+        workspace.Controls.Add(sidebar);
+
+        var tabs = new TabControl { Dock = DockStyle.Fill, Appearance = TabAppearance.FlatButtons, SizeMode = TabSizeMode.Fixed, ItemSize = new Size(1, 1), Padding = new Point(0, 0) };
+        var managementPage = new TabPage("Управление") { BackColor = Color.FromArgb(13, 13, 18), ForeColor = Color.White };
+        var settingsPage = new TabPage("Экран и графика") { BackColor = Color.FromArgb(13, 13, 18), ForeColor = Color.White };
+        var installPage = new TabPage("Установка") { BackColor = Color.FromArgb(13, 13, 18), ForeColor = Color.White };
         tabs.TabPages.Add(managementPage);
         tabs.TabPages.Add(settingsPage);
         tabs.TabPages.Add(installPage);
-        root.Controls.Add(tabs, 0, 1);
+        workspace.Controls.Add(tabs);
+        tabs.BringToFront();
+
+        AddNavigationButton(sidebar, "▦   Библиотека", () => tabs.SelectedTab = managementPage, true);
+        AddNavigationButton(sidebar, "◈   Производительность", () => tabs.SelectedTab = managementPage);
+        AddNavigationButton(sidebar, "▱   Графика и экран", () => tabs.SelectedTab = settingsPage);
+        AddNavigationButton(sidebar, "▣   Профили устройств", () => tabs.SelectedTab = settingsPage);
+        AddNavigationButton(sidebar, "⚙   Установка SDK", () => tabs.SelectedTab = installPage);
+        AddNavigationButton(sidebar, "⌘   Инструменты ADB", () => tabs.SelectedTab = managementPage);
+        AddNavigationButton(sidebar, "▤   Журнал", () => { tabs.SelectedTab = managementPage; output.Focus(); });
+        sidebar.Controls.Add(new Panel { Height = 18, Width = 160 });
+        sidebar.Controls.Add(new Label { Text = "DROIDX13  •  API 33", AutoSize = true, ForeColor = Color.FromArgb(112, 106, 120), Font = new Font("Segoe UI", 8, FontStyle.Bold), Margin = new Padding(8, 12, 4, 4) });
 
         var managementLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, Padding = new Padding(4) };
         managementLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 155));
@@ -259,6 +288,22 @@ internal sealed class MainForm : Form
         Log("Use Install / Repair Android 13 to install or repair ADB, Emulator, API 33 and the Google APIs x86_64 image.");
         Log("* FPS target is informational: the Android Emulator does not expose a portable FPS-cap command-line switch.");
         Shown += async (_, _) => { await RefreshAvds(); await RefreshDevices(); };
+    }
+
+    void AddNavigationButton(Control parent, string caption, Action navigate, bool selected = false)
+    {
+        var button = new Button
+        {
+            Text = caption, Width = 166, Height = 43, TextAlign = ContentAlignment.MiddleLeft,
+            FlatStyle = FlatStyle.Flat, BackColor = selected ? Color.FromArgb(61, 38, 51) : Color.FromArgb(19, 19, 26),
+            ForeColor = selected ? Color.FromArgb(248, 164, 195) : Color.FromArgb(190, 184, 197),
+            Font = new Font("Segoe UI", 9, selected ? FontStyle.Bold : FontStyle.Regular),
+            Margin = new Padding(2, 4, 2, 4), Padding = new Padding(10, 0, 4, 0), Cursor = Cursors.Hand
+        };
+        button.FlatAppearance.BorderSize = selected ? 1 : 0;
+        button.FlatAppearance.BorderColor = Color.FromArgb(135, 79, 106);
+        button.Click += (_, _) => navigate();
+        parent.Controls.Add(button);
     }
 
     static void SelectFirstIfAvailable(ComboBox combo)
@@ -324,13 +369,13 @@ internal sealed class MainForm : Form
         {
             Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(24),
             FlowDirection = FlowDirection.TopDown, WrapContents = false,
-            BackColor = Color.FromArgb(21, 29, 45)
+            BackColor = Color.FromArgb(18, 18, 25)
         };
         page.Controls.Add(panel);
         panel.Controls.Add(new Label
         {
             Text = "Менеджер установки Android 13",
-            AutoSize = true, ForeColor = Color.FromArgb(90, 220, 255),
+            AutoSize = true, ForeColor = Color.FromArgb(244, 151, 185),
             Font = new Font("Segoe UI", 18, FontStyle.Bold), Margin = new Padding(4, 4, 4, 8)
         });
         panel.Controls.Add(new Label
@@ -342,7 +387,7 @@ internal sealed class MainForm : Form
         var location = new GroupBox
         {
             Text = "Папка установки SDK", Width = 920, Height = 150,
-            ForeColor = Color.LightSteelBlue, BackColor = Color.FromArgb(31, 43, 64),
+            ForeColor = Color.FromArgb(190, 177, 194), BackColor = Color.FromArgb(28, 27, 36),
             Padding = new Padding(14)
         };
         var locationLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
@@ -351,7 +396,7 @@ internal sealed class MainForm : Form
         location.Controls.Add(locationLayout);
         locationLayout.Controls.Add(sdkPathLabel, 0, 0);
         locationLayout.SetColumnSpan(sdkPathLabel, 2);
-        var choose = new Button { Text = "Выбрать диск / папку…", AutoSize = true, BackColor = Color.FromArgb(0, 130, 180), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+        var choose = new Button { Text = "Выбрать диск / папку…", AutoSize = true, BackColor = Color.FromArgb(220, 137, 171), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
         choose.Click += async (_, _) => await ChooseSdkFolder();
         locationLayout.Controls.Add(choose, 0, 1);
         var open = new Button { Text = "Открыть папку", AutoSize = true, BackColor = Color.FromArgb(50, 66, 91), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
@@ -367,7 +412,7 @@ internal sealed class MainForm : Form
         var install = new Button
         {
             Text = "УСТАНОВИТЬ / ВОССТАНОВИТЬ ANDROID 13", AutoSize = true, Height = 42,
-            BackColor = Color.FromArgb(0, 145, 190), ForeColor = Color.White,
+            BackColor = Color.FromArgb(220, 137, 171), ForeColor = Color.White,
             Font = new Font("Segoe UI", 10, FontStyle.Bold), FlatStyle = FlatStyle.Flat,
             Padding = new Padding(12, 4, 12, 4)
         };
@@ -397,7 +442,7 @@ internal sealed class MainForm : Form
         panel.Controls.Add(new Label
         {
             Text = "Установка скачивает официальные компоненты Google и Eclipse Temurin. Рекомендуется не менее 15 ГБ свободного места и стабильное интернет-соединение.",
-            AutoSize = true, MaximumSize = new Size(900, 0), ForeColor = Color.Silver,
+            AutoSize = true, MaximumSize = new Size(900, 0), ForeColor = Color.FromArgb(151, 145, 158),
             Margin = new Padding(4, 14, 4, 4)
         });
         panel.Controls.Add(new Label
@@ -429,7 +474,7 @@ internal sealed class MainForm : Form
         var button = new Button
         {
             Text = text, AutoSize = true, Height = 29,
-            BackColor = Color.FromArgb(0, 105, 150), ForeColor = Color.White,
+            BackColor = Color.FromArgb(211, 125, 160), ForeColor = Color.White,
             FlatStyle = FlatStyle.Flat, Margin = new Padding(3)
         };
         button.Click += async (_, _) =>
@@ -764,7 +809,7 @@ internal sealed class MainForm : Form
         setupProgress.Style = ProgressBarStyle.Marquee;
         setupProgress.MarqueeAnimationSpeed = 24;
         setupStatus.Text = "Подготовка SDK и загрузка компонентов…";
-        setupStatus.ForeColor = Color.DeepSkyBlue;
+        setupStatus.ForeColor = Color.FromArgb(244, 151, 185);
         try
         {
             var driveRoot = Path.GetPathRoot(Path.GetFullPath(sdk));
@@ -839,7 +884,7 @@ internal sealed class MainForm : Form
         {
             Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(18),
             FlowDirection = FlowDirection.TopDown, WrapContents = false,
-            BackColor = Color.FromArgb(32, 38, 50)
+            BackColor = Color.FromArgb(17, 17, 24)
         };
         page.Controls.Add(panel);
 
