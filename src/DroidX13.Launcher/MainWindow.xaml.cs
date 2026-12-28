@@ -19,7 +19,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Loaded += async (_, _) => await RefreshAsync();
+        Loaded += async (_, _) =>\n        {\n            ApplyRecommendedProfile();\n            Log("DroidX13 adaptive runtime initialized. Host-aware settings are preselected.");\n            await RefreshAsync();\n        };
     }
 
     private static string? FindSdk()
@@ -84,7 +84,7 @@ public partial class MainWindow : Window
         catch (Exception ex) { Log(ex.Message); StatusText.Text = "Needs attention"; }
     }
 
-    private int SelectedNumber(ComboBox picker, int[] values, int fallback) => picker.SelectedIndex >= 0 && picker.SelectedIndex < values.Length ? values[picker.SelectedIndex] : fallback;
+    private void ApplyRecommendedProfile()\n    {\n        var profile = EngineProfile.Detect();\n        CpuPicker.SelectedIndex = Array.IndexOf(new[] { 2, 4, 6, 8 }, profile.CpuCores);\n        MemoryPicker.SelectedIndex = Array.IndexOf(new[] { 2048, 3072, 4096, 6144, 8192 }, profile.MemoryMb);\n        FpsPicker.SelectedIndex = Array.IndexOf(new[] { 30, 60, 90, 120 }, profile.Fps);\n        ResolutionPicker.SelectedIndex = profile.Resolution == "720x1280" ? 0 : 1;\n        Log($"Adaptive profile: {profile.HostMemoryGb} GB host RAM · {Environment.ProcessorCount} logical CPU threads · guest {profile.CpuCores} cores / {profile.MemoryMb} MB · {profile.Resolution} · {profile.Fps} FPS cap.");\n    }\n\n    private int SelectedNumber(ComboBox picker, int[] values, int fallback) => picker.SelectedIndex >= 0 && picker.SelectedIndex < values.Length ? values[picker.SelectedIndex] : fallback;
 
     private async Task LaunchAsync()
     {
@@ -120,9 +120,9 @@ public partial class MainWindow : Window
     private async Task CreateAsync()
     {
         if (_sdk is null) { await RefreshAsync(); if (_sdk is null) return; }
-        var result = await RunAsync(AvdManager, new[] { "create", "avd", "-n", "DroidX13_API_33", "-k", "system-images;android-33;google_apis;x86_64", "-d", "pixel_6", "--force" });
+        var result = await RunAsync(AvdManager, new[] { "create", "avd", "-n", "DroidX13_API_33", "-k", "system-images;android-33;google_apis_playstore;x86_64", "-d", "pixel_6", "--force" });
         if (result.ExitCode == 0) await RefreshAsync();
-        else MessageBox.Show("Could not create the Android 13 profile. Confirm the API 33 Google APIs x86_64 image is installed in SDK Manager.", "DroidX13", MessageBoxButton.OK, MessageBoxImage.Warning);
+        else MessageBox.Show("Could not create the Android 13 profile. Run scripts\\Install-Android13.ps1 to install the API 33 Google Play x86_64 image.", "DroidX13", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private async Task InstallAsync()
