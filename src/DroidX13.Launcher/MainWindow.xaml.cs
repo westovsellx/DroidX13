@@ -104,7 +104,9 @@ public partial class MainWindow : Window
         FpsPicker.SelectedIndex = Array.IndexOf(new[] { 30, 60, 90, 120 }, profile.Fps);
         ResolutionPicker.SelectedIndex = profile.Resolution == "720x1280" ? 0 : 1;
         Log($"Adaptive profile: {profile.HostMemoryGb} GB host RAM · {Environment.ProcessorCount} logical CPU threads · guest {profile.CpuCores} cores / {profile.MemoryMb} MB · {profile.Resolution} · {profile.Fps} FPS cap.");
-    }\n\n    private int SelectedNumber(ComboBox picker, int[] values, int fallback) => picker.SelectedIndex >= 0 && picker.SelectedIndex < values.Length ? values[picker.SelectedIndex] : fallback;
+    }
+
+    private int SelectedNumber(ComboBox picker, int[] values, int fallback) => picker.SelectedIndex >= 0 && picker.SelectedIndex < values.Length ? values[picker.SelectedIndex] : fallback;
 
     private async Task LaunchAsync()
     {
