@@ -12,7 +12,7 @@ internal sealed record EngineProfile(int CpuCores, int MemoryMb, int Fps, string
         var logicalCores = Math.Max(2, Environment.ProcessorCount);
         var hostMemoryBytes = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
         var hostMemoryGb = Math.Max(4L, (long)Math.Round(hostMemoryBytes / 1024d / 1024d / 1024d));
-        var cores = Math.Clamp(logicalCores - 2, 2, 8);
+        var cores = Math.Clamp(((logicalCores - 2) / 2) * 2, 2, 8);
         var guestMemoryGb = hostMemoryGb switch
         {
             <= 6 => 2,
