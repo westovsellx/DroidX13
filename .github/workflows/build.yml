@@ -1,28 +1,77 @@
 name: Build DroidX13
+
 on:
   push:
     branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Publish Windows x64
+
+      - name: Publish self-contained Windows x64 app
         run: dotnet publish src/DroidX13.Launcher/DroidX13.Launcher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-      - uses: actions/upload-artifact@v4
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = "src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish/DroidX13.exe"
+          if (!(Test-Path $exe)) { throw "Publish output missing: $exe" }
+          Get-Item $exe | Format-List Name,Length,LastWriteTime
+
+      - name: Validate packaged profiles and icon
+        shell: pwsh
+        run: |
+          $publish = "src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish"
+          $display = Join-Path $publish "Profiles/display-profiles.json"
+          $devices = Join-Path $publish "Profiles/device-profiles.json"
+          $icon = Join-Path $publish "DroidX13.ico"
+          if (!(Test-Path $display)) { throw "Display profiles missing from publish output" }
+          if (!(Test-Path $devices)) { throw "Device profiles missing from publish output" }
+          if (!(Test-Path $icon)) { throw "DroidX13 icon missing from publish output" }
+          $displayProfiles = Get-Content $display -Raw | ConvertFrom-Json
+          $deviceProfiles = Get-Content $devices -Raw | ConvertFrom-Json
+          if ($displayProfiles.Count -lt 5) { throw "Expected at least five display profiles" }
+          if ($deviceProfiles.Count -lt 4) { throw "Expected at least four device profiles" }
+          Write-Host "Validated $($displayProfiles.Count) display profiles and $($deviceProfiles.Count) device profiles."
+
+      - name: Create portable ZIP
+        shell: pwsh
+        run: |
+          $publish = "src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish"
+          $exe = Join-Path $publish "DroidX13.exe"
+          if (!(Test-Path $exe)) { throw "Executable missing: $exe" }
+          Compress-Archive -Path (Join-Path $publish "*") -DestinationPath "DroidX13-win-x64.zip" -Force
+          $archive = [System.IO.Compression.ZipFile]::OpenRead("DroidX13-win-x64.zip")
+          try {
+            foreach ($required in @("DroidX13.exe", "DroidX13.ico", "Profiles/display-profiles.json", "Profiles/device-profiles.json")) {
+              if (!($archive.Entries.FullName -contains $required)) { throw "Portable ZIP is missing $required" }
+            }
+          } finally { $archive.Dispose() }
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
         with:
           name: DroidX13-win-x64
-          path: src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish/
-      - name: Attach build to GitHub Release
+          path: DroidX13-win-x64.zip
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Attach ZIP to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: src/DroidX13.Launcher/bin/Release/net8.0-windows/win-x64/publish/*
+          files: DroidX13-win-x64.zip

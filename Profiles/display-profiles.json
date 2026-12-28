@@ -1,0 +1,68 @@
+[
+  {
+    "Name": "9:16 • Full HD",
+    "Width": 1080,
+    "Height": 1920,
+    "Density": 420
+  },
+  {
+    "Name": "16:9 • Full HD",
+    "Width": 1920,
+    "Height": 1080,
+    "Density": 320
+  },
+  {
+    "Name": "16:10 • WUXGA",
+    "Width": 1920,
+    "Height": 1200,
+    "Density": 320
+  },
+  {
+    "Name": "4:3 • Classic",
+    "Width": 1440,
+    "Height": 1080,
+    "Density": 320
+  },
+  {
+    "Name": "4:2 • Wide",
+    "Width": 1600,
+    "Height": 800,
+    "Density": 280
+  },
+  {
+    "Name": "1:1 • Square",
+    "Width": 1080,
+    "Height": 1080,
+    "Density": 320
+  },
+  {
+    "Name": "3:2 • Photo",
+    "Width": 1620,
+    "Height": 1080,
+    "Density": 320
+  },
+  {
+    "Name": "18:9 • Modern",
+    "Width": 2160,
+    "Height": 1080,
+    "Density": 420
+  },
+  {
+    "Name": "20:9 • Tall",
+    "Width": 2400,
+    "Height": 1080,
+    "Density": 440
+  },
+  {
+    "Name": "21:9 • Ultra-wide",
+    "Width": 2520,
+    "Height": 1080,
+    "Density": 320
+  },
+  {
+    "Name": "4:5 • Social",
+    "Width": 1080,
+    "Height": 1350,
+    "Density": 360
+  }
+]
