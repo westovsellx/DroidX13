@@ -301,11 +301,12 @@ internal sealed class MainForm : Form
                 case Button button:
                     button.FlatStyle = FlatStyle.Flat;
                     button.FlatAppearance.BorderSize = 0;
-                    button.BackColor = button.Text.Contains("Start", StringComparison.OrdinalIgnoreCase) ||
+                    button.BackColor = button.Tag is true ? Color.FromArgb(61, 38, 51) : button.Text.Contains("Start", StringComparison.OrdinalIgnoreCase) ||
                                        button.Text.Contains("Применить", StringComparison.OrdinalIgnoreCase) ||
                                        button.Text.Contains("УСТАНОВИТЬ", StringComparison.OrdinalIgnoreCase)
                         ? Color.FromArgb(224, 139, 173) : Color.FromArgb(39, 38, 48);
-                    button.ForeColor = button.BackColor == Color.FromArgb(224, 139, 173)
+                    button.ForeColor = button.Tag is true ? Color.FromArgb(248, 164, 195) :
+                        button.BackColor == Color.FromArgb(224, 139, 173)
                         ? Color.FromArgb(35, 22, 30) : Color.FromArgb(230, 224, 234);
                     button.Font = new Font("Segoe UI", 9, FontStyle.Bold);
                     button.Cursor = Cursors.Hand;
